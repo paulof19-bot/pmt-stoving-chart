@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMT Stoving Chart — Leitura de PAQ File</title>
+<meta name="claude:search" content="Ferramenta que lê um arquivo de registrador de temperatura (PAQ file Datapaq original ou exportado em CSV) e plota o ponto de cura no gráfico PMT Stoving Chart da Low Bake RDL Lining. Disponível em português, inglês e espanhol. Lista a máxima de cada termopar, usa a menor menos 5 °C no eixo X e o tempo acima de mais 10 °C abaixo no eixo Y, com diagnóstico de subcura, cura ideal ou supercura e curvas de temperatura.">
+<style>
+  :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--line:#e2e8f0;--muted:#64748b;--text:#0f172a;--green:#00b050;--red:#c00000;--blue:#2563eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:20px;min-width:0}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  h1{font-size:22px;margin:4px 0 4px}
+  h2{font-size:15px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #f1f5f9}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:#f1f5f9;color:#334155;padding:4px 10px;border-radius:999px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block}
+  .sub{font-size:13px;color:var(--muted);margin:0}
+  .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #cbd5e1;border-radius:14px;padding:22px 14px;text-align:center;cursor:pointer;transition:.2s;background:#f8fafc}
+  .drop:hover,.drop.over{border-color:var(--blue);background:#eff6ff}
+  .drop strong{font-size:14px}
+  .drop span{font-size:12px;color:var(--muted)}
+  .fname{font-size:12px;color:#334155;margin-top:8px;word-break:break-all}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .field{flex:1;min-width:120px}
+  .field label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}
+  select,input[type=number]{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:#fff}
+  .btn{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;color:#334155}
+  .btn:hover{background:#f1f5f9}
+  .msg{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5}
+  .msg.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .msg.info{display:block;background:#f0f9ff;border:1px solid #bae6fd;color:#075985}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
+  td{padding:7px 6px;border-bottom:1px solid #f1f5f9}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.coldest td{background:#eff6ff;font-weight:700}
+  tr.off td{opacity:.4}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  .tag{display:inline-block;font-size:10px;font-weight:700;background:var(--blue);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+  .steps{display:flex;flex-direction:column;gap:10px}
+  .step{display:flex;gap:10px;align-items:flex-start;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px}
+  .n{flex:0 0 22px;height:22px;border-radius:50%;background:#1e293b;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .step .t{font-size:12px;color:var(--muted)}
+  .step .v{font-size:15px;font-weight:700;margin-top:2px}
+  .step .v.x{color:var(--blue)}
+  #statusCard{border:2px solid #cbd5e1}
+  .zt{font-size:17px;font-weight:700;margin:2px 0 0}
+  .zd{font-size:12px;color:#475569;margin:8px 0 0;line-height:1.5}
+  .lim{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .lim div{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;font-size:12px;color:#94a3b8}
+  .lim strong{display:block;color:#1e293b;font-size:14px}
+  .chartbox{border:1px solid var(--line);border-radius:12px;background:#f8f8f8;padding:8px;overflow-x:auto}
+  svg{width:100%;height:auto;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}
+  .empty{font-size:13px;color:#94a3b8;text-align:center;padding:16px 0}
+  .warn{display:none;margin-top:10px;padding:9px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .lang{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#475569}
+  .lang select{width:auto;min-width:150px}
+  .foot{text-align:center;font-size:13px;color:#64748b;padding:8px 0 4px;border-top:1px solid #e2e8f0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="card">
+    <div class="top"><span class="pill"><span class="dot"></span><span data-i18n="pill">Controle de Processo Térmico (PMT)</span></span>
+    <label class="lang"><span data-i18n="langLabel">Idioma</span>
+      <select id="lang"><option value="pt">Português (BR)</option><option value="en">English</option><option value="es">Español</option></select></label></div>
+    <h1 data-i18n="title">Gráfico de Cura a partir do PAQ File — Low Bake RDL Lining</h1>
+    <p class="sub" data-i18n="sub">Carregue o arquivo do registrador. A página lista a máxima de cada termopar, pega a menor, subtrai 5 °C (eixo X) e mede o tempo acima de (X − 10 °C) (eixo Y).</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+
+      <!-- Entrada -->
+      <div class="card">
+        <h2 data-i18n="inputFile">Arquivo de entrada</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".paq,.csv,.txt,.tsv,.dat,.prn" hidden>
+          <strong data-i18n="dropMain">Clique ou arraste o PAQ file aqui</strong>
+          <span data-i18n="dropSub">.paq original do Datapaq, ou exportado em .csv / .txt</span>
+        </label>
+        <div class="fname" id="fname"></div>
+        <div class="row">
+          <div class="field">
+            <label for="tempUnit" data-i18n="tempUnit">Unidade de temperatura</label>
+            <select id="tempUnit"><option value="C">°C</option><option value="F">°F</option></select>
+          </div>
+          <div class="field">
+            <label for="timeUnit" data-i18n="timeCol">Coluna de tempo</label>
+            <select id="timeUnit">
+              <option value="auto" data-i18n="auto">Automático</option>
+              <option value="s" data-i18n="sec">Segundos</option>
+              <option value="min" data-i18n="min">Minutos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="interval" data-i18n="interval">Intervalo (s) se não houver coluna de tempo</label>
+            <input type="number" id="interval" value="1" min="0.01" step="0.1">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="exampleBtn" type="button" data-i18n="example">Carregar dados de exemplo</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+
+      <!-- Etapas -->
+      <div class="card">
+        <h2 data-i18n="steps">Cálculo passo a passo</h2>
+        <div class="steps">
+          <div class="step"><div class="n">1</div><div style="flex:1;min-width:0">
+            <div class="t" data-i18n="st1">Temperatura máxima de cada termopar (desmarque um termopar para ignorá-lo, como o de ar ambiente)</div>
+            <div id="probeTable"><div class="empty" data-i18n="noFile">Nenhum arquivo carregado.</div></div>
+          </div></div>
+          <div class="step"><div class="n">2</div><div>
+            <div class="t" data-i18n="st2">Menor temperatura máxima da lista</div>
+            <div class="v" id="s2">—</div>
+          </div></div>
+          <div class="step"><div class="n">3</div><div>
+            <div class="t" data-i18n="st3">Menor máxima − 5 °C = temperatura do eixo X</div>
+            <div class="v x" id="s3">—</div>
+          </div></div>
+          <div class="step"><div class="n">4</div><div>
+            <div class="t" data-i18n="st4">Eixo X − 10 °C = temperatura de referência; tempo do termopar mais frio acima dela = eixo Y</div>
+            <div class="v x" id="s4">—</div>
+          </div></div>
+        </div>
+      </div>
+
+      <!-- Diagnóstico -->
+      <div class="card" id="statusCard">
+        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8" data-i18n="diag">Diagnóstico do ponto</span>
+        <p class="zt" id="zoneTitle" style="color:#94a3b8">Aguardando arquivo</p>
+        <p class="zd" id="zoneDesc">Carregue um PAQ file para plotar o ponto no gráfico.</p>
+        <div class="lim">
+          <div><span data-i18n="minIdeal">Tempo mínimo ideal</span><strong id="minT">—</strong></div>
+          <div><span data-i18n="maxIdeal">Tempo máximo ideal</span><strong id="maxT">—</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <!-- Gráfico PMT -->
+      <div class="card">
+        <div class="chartbox">
+          <svg id="pmt" viewBox="0 0 850 540" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="850" height="540" fill="#f7f7f7"/>
+            <rect x="80" y="58" width="720" height="392" fill="#ffffff"/>
+            <text x="440" y="30" text-anchor="middle" fill="#666" font-size="19" font-weight="500">PMT Stoving Chart For Low Bake RDL Lining</text>
+            <defs><clipPath id="clip"><rect x="60" y="45" width="760" height="420"/></clipPath></defs>
+            <g stroke="#d9d9d9" stroke-width="1">
+              <line x1="80" y1="450" x2="800" y2="450"/><line x1="80" y1="394" x2="800" y2="394"/>
+              <line x1="80" y1="338" x2="800" y2="338"/><line x1="80" y1="282" x2="800" y2="282"/>
+              <line x1="80" y1="226" x2="800" y2="226"/><line x1="80" y1="170" x2="800" y2="170"/>
+              <line x1="80" y1="114" x2="800" y2="114"/><line x1="80" y1="58" x2="800" y2="58"/>
+              <line x1="80" y1="58" x2="80" y2="450"/><line x1="260" y1="58" x2="260" y2="450"/>
+              <line x1="440" y1="58" x2="440" y2="450"/><line x1="620" y1="58" x2="620" y2="450"/>
+              <line x1="800" y1="58" x2="800" y2="450"/>
+            </g>
+            <polygon points="80,108.4 800,282 800,304.4 620,287.6 440,270.8 260,254 80,226" fill="#00b050" fill-opacity="0.035"/>
+            <rect x="335" y="96" width="160" height="27" fill="#ff7c7c"/>
+            <text x="415" y="114" text-anchor="middle" fill="#111" font-size="12.5" font-weight="500">Zone Overstoving</text>
+            <rect x="162" y="343" width="158" height="27" fill="#ff7c7c"/>
+            <text x="241" y="361" text-anchor="middle" fill="#111" font-size="12.5" font-weight="500">Zone Understoving</text>
+            <text x="142" y="199" fill="#00b050" font-size="13" font-weight="500">Optimum Stoving</text>
+            <line x1="80" y1="108.4" x2="800" y2="282" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>
+            <polyline points="80,226 260,254 440,270.8 620,287.6 800,304.4" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+            <g fill="#666" font-size="13" text-anchor="end">
+              <text x="68" y="455">0</text><text x="68" y="399">2</text><text x="68" y="343">4</text><text x="68" y="287">6</text>
+              <text x="68" y="231">8</text><text x="68" y="175">10</text><text x="68" y="119">12</text><text x="68" y="63">14</text>
+            </g>
+            <text x="26" y="254" text-anchor="middle" fill="#666" font-size="14" transform="rotate(-90,26,254)">Stoving Time (Minutes)</text>
+            <g fill="#555" font-size="13" text-anchor="middle">
+              <text x="80" y="474">195</text><text x="80" y="494">383</text>
+              <text x="260" y="474">200</text><text x="260" y="494">392</text>
+              <text x="440" y="474">205</text><text x="440" y="494">401</text>
+              <text x="620" y="474">210</text><text x="620" y="494">410</text>
+              <text x="800" y="474">215</text><text x="800" y="494">419</text>
+            </g>
+            <text x="440" y="522" text-anchor="middle" fill="#666" font-size="13" data-i18n="xCaption">Temperatura considerada (menor máxima − 5 °C)  ·  °C / °F</text>
+            <g id="pt" clip-path="url(#clip)" style="display:none">
+              <line id="chX" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4"/>
+              <line id="chY" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4"/>
+              <circle id="halo" r="16" fill-opacity="0.18"/>
+              <circle id="dotP" r="9"/>
+              <g id="badge">
+                <rect x="-62" y="-18" width="124" height="22" rx="5" fill="#1e293b" fill-opacity="0.9"/>
+                <text id="badgeT" x="0" y="-3" text-anchor="middle" fill="#fff" font-size="11" font-weight="600"></text>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div class="warn" id="oob"></div>
+        <div class="legend">
+          <span><span class="sw" style="background:#00b050;border-radius:50%"></span><strong>Optimum Stoving:</strong> <span data-i18n="legOpt">entre as duas linhas pretas</span></span>
+          <span><span class="sw" style="background:#c00000;border-radius:50%"></span><strong>Under/Overstoving:</strong> <span data-i18n="legOut">fora dos limites</span></span>
+        </div>
+      </div>
+
+      <!-- Perfil de temperatura -->
+      <div class="card">
+        <h2 data-i18n="curves">Curvas de temperatura do arquivo</h2>
+        <div class="chartbox">
+          <svg id="prof" viewBox="0 0 850 380" xmlns="http://www.w3.org/2000/svg">
+            <text x="425" y="190" text-anchor="middle" fill="#94a3b8" font-size="14" data-i18n="curvesEmpty">As curvas aparecem aqui depois de carregar o arquivo</text>
+          </svg>
+        </div>
+        <div class="legend" id="profLegend"></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot">by Paulo Silva / Aratu</footer>
+</div>
+
+<script>
+
+/* ================== IDIOMAS ================== */
+const I18N={
+pt:{pill:'Controle de Processo Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Cura a partir do PAQ File — Low Bake RDL Lining',
+sub:'Carregue o arquivo do registrador. A página lista a máxima de cada termopar, pega a menor, subtrai 5 °C (eixo X) e mede o tempo acima de (X − 10 °C) (eixo Y).',
+inputFile:'Arquivo de entrada',dropMain:'Clique ou arraste o PAQ file aqui',dropSub:'.paq original do Datapaq, ou exportado em .csv / .txt',
+tempUnit:'Unidade de temperatura',timeCol:'Coluna de tempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) se não houver coluna de tempo',
+example:'Carregar dados de exemplo',steps:'Cálculo passo a passo',
+st1:'Temperatura máxima de cada termopar (desmarque um termopar para ignorá-lo, como o de ar ambiente)',noFile:'Nenhum arquivo carregado.',
+st2:'Menor temperatura máxima da lista',st3:'Menor máxima − 5 °C = temperatura do eixo X',
+st4:'Eixo X − 10 °C = temperatura de referência; tempo do termopar mais frio acima dela = eixo Y',
+diag:'Diagnóstico do ponto',waiting:'Aguardando arquivo',waitDesc:'Carregue um PAQ file para plotar o ponto no gráfico.',
+minIdeal:'Tempo mínimo ideal',maxIdeal:'Tempo máximo ideal',xCaption:'Temperatura considerada (menor máxima − 5 °C)  ·  °C / °F',
+legOpt:'entre as duas linhas pretas',legOut:'fora dos limites',curves:'Curvas de temperatura do arquivo',curvesEmpty:'As curvas aparecem aqui depois de carregar o arquivo',
+file:'Arquivo: ',
+msgBin:'PAQ file Datapaq lido diretamente: {n} termopares, {r} leituras a cada {i} s ({d} min). Canais sem termopar e sensores internos do registrador foram ignorados; temperaturas em °C.',
+msgTxt:'{n} termopares e {r} leituras lidos. Duração {d} min. ',msgTcol:'Tempo lido da coluna “{c}”.',msgNoT:'Sem coluna de tempo: usando intervalo de {i} s.',
+thTc:'Termopar',thMax:'Máx (°C)',thTime:'Tempo ≥ ref. (min)',tagMin:'menor',selOne:'Selecione ao menos um termopar',above:'acima',
+zOpt:'Optimum Stoving (Cura Ideal)',zUnder:'Zone Understoving (Subcura)',zOver:'Zone Overstoving (Supercura)',
+dOpt:'Com {x} °C no eixo X e {y} min acima de {r} °C, o ponto está dentro da zona ideal.',
+dUnder:'Tempo insuficiente. Para {x} °C o mínimo da zona ideal é {lo} min; faltam {d} min.',
+dOver:'Tempo excessivo. Para {x} °C o máximo da zona ideal é {hi} min; excede em {d} min.',
+oob:'Atenção: o ponto ({x} °C; {y} min) está fora da escala do gráfico (195–215 °C | 0–14 min). O marcador foi fixado na borda; o diagnóstico usa o valor real.',
+axTime:'Tempo (min)',axTemp:'Temperatura (°C)',ref:'Referência',xAxis:'Eixo X',coldest:' (mais frio)',
+e_few:'O arquivo tem poucas linhas para ser um perfil de temperatura.',e_sep:'Não foi possível identificar o separador de colunas (tab, ponto e vírgula ou vírgula).',
+e_nodata:'Não encontrei um bloco de dados numéricos no arquivo.',e_nocol:'Nenhuma coluna de termopar encontrada.',
+e_noresults:'O PAQ file não tem resultados de termopares (ProbeResults).',e_novalid:'Nenhum termopar com leituras válidas no PAQ file.',
+e_binary:'Formato binário não reconhecido. Carregue o .paq original do Datapaq ou um arquivo exportado em texto/CSV.',e_read:'Não foi possível ler o arquivo.'},
+en:{pill:'Thermal Process Control (PMT)',langLabel:'Language',title:'Stoving Chart from PAQ File — Low Bake RDL Lining',
+sub:'Load the logger file. The page lists the peak of each thermocouple, takes the lowest, subtracts 5 °C (X axis) and measures the time above (X − 10 °C) (Y axis).',
+inputFile:'Input file',dropMain:'Click or drag the PAQ file here',dropSub:'Original Datapaq .paq, or exported as .csv / .txt',
+tempUnit:'Temperature unit',timeCol:'Time column',auto:'Automatic',sec:'Seconds',min:'Minutes',interval:'Interval (s) if there is no time column',
+example:'Load sample data',steps:'Step-by-step calculation',
+st1:'Peak temperature of each thermocouple (uncheck one to ignore it, e.g. an ambient air probe)',noFile:'No file loaded.',
+st2:'Lowest peak temperature in the list',st3:'Lowest peak − 5 °C = X-axis temperature',
+st4:'X axis − 10 °C = reference temperature; time the coldest thermocouple stays above it = Y axis',
+diag:'Point diagnosis',waiting:'Waiting for file',waitDesc:'Load a PAQ file to plot the point on the chart.',
+minIdeal:'Minimum ideal time',maxIdeal:'Maximum ideal time',xCaption:'Considered temperature (lowest peak − 5 °C)  ·  °C / °F',
+legOpt:'between the two black lines',legOut:'outside the limits',curves:'Temperature curves from the file',curvesEmpty:'Curves appear here after loading the file',
+file:'File: ',
+msgBin:'Datapaq PAQ file read directly: {n} thermocouples, {r} readings every {i} s ({d} min). Channels without a thermocouple and the logger’s internal sensors were ignored; temperatures in °C.',
+msgTxt:'{n} thermocouples and {r} readings read. Duration {d} min. ',msgTcol:'Time read from column “{c}”.',msgNoT:'No time column: using an interval of {i} s.',
+thTc:'Thermocouple',thMax:'Peak (°C)',thTime:'Time ≥ ref. (min)',tagMin:'lowest',selOne:'Select at least one thermocouple',above:'above',
+zOpt:'Optimum Stoving',zUnder:'Zone Understoving',zOver:'Zone Overstoving',
+dOpt:'With {x} °C on the X axis and {y} min above {r} °C, the point is inside the optimum zone.',
+dUnder:'Insufficient time. At {x} °C the optimum zone minimum is {lo} min; {d} min short.',
+dOver:'Excessive time. At {x} °C the optimum zone maximum is {hi} min; {d} min over.',
+oob:'Warning: the point ({x} °C; {y} min) is outside the chart scale (195–215 °C | 0–14 min). The marker was pinned to the edge; the diagnosis uses the actual value.',
+axTime:'Time (min)',axTemp:'Temperature (°C)',ref:'Reference',xAxis:'X axis',coldest:' (coldest)',
+e_few:'The file has too few lines to be a temperature profile.',e_sep:'Could not identify the column separator (tab, semicolon or comma).',
+e_nodata:'No block of numeric data was found in the file.',e_nocol:'No thermocouple column found.',
+e_noresults:'The PAQ file has no thermocouple results (ProbeResults).',e_novalid:'No thermocouple with valid readings in the PAQ file.',
+e_binary:'Unrecognized binary format. Load the original Datapaq .paq or a file exported as text/CSV.',e_read:'The file could not be read.'},
+es:{pill:'Control de Proceso Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Curado a partir del PAQ File — Low Bake RDL Lining',
+sub:'Cargue el archivo del registrador. La página lista la máxima de cada termopar, toma la menor, resta 5 °C (eje X) y mide el tiempo por encima de (X − 10 °C) (eje Y).',
+inputFile:'Archivo de entrada',dropMain:'Haga clic o arrastre el PAQ file aquí',dropSub:'.paq original de Datapaq, o exportado en .csv / .txt',
+tempUnit:'Unidad de temperatura',timeCol:'Columna de tiempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) si no hay columna de tiempo',
+example:'Cargar datos de ejemplo',steps:'Cálculo paso a paso',
+st1:'Temperatura máxima de cada termopar (desmarque un termopar para ignorarlo, como el de aire ambiente)',noFile:'Ningún archivo cargado.',
+st2:'Menor temperatura máxima de la lista',st3:'Menor máxima − 5 °C = temperatura del eje X',
+st4:'Eje X − 10 °C = temperatura de referencia; tiempo del termopar más frío por encima de ella = eje Y',
+diag:'Diagnóstico del punto',waiting:'Esperando archivo',waitDesc:'Cargue un PAQ file para trazar el punto en el gráfico.',
+minIdeal:'Tiempo mínimo ideal',maxIdeal:'Tiempo máximo ideal',xCaption:'Temperatura considerada (menor máxima − 5 °C)  ·  °C / °F',
+legOpt:'entre las dos líneas negras',legOut:'fuera de los límites',curves:'Curvas de temperatura del archivo',curvesEmpty:'Las curvas aparecen aquí después de cargar el archivo',
+file:'Archivo: ',
+msgBin:'PAQ file Datapaq leído directamente: {n} termopares, {r} lecturas cada {i} s ({d} min). Se ignoraron los canales sin termopar y los sensores internos del registrador; temperaturas en °C.',
+msgTxt:'{n} termopares y {r} lecturas leídos. Duración {d} min. ',msgTcol:'Tiempo leído de la columna “{c}”.',msgNoT:'Sin columna de tiempo: usando intervalo de {i} s.',
+thTc:'Termopar',thMax:'Máx (°C)',thTime:'Tiempo ≥ ref. (min)',tagMin:'menor',selOne:'Seleccione al menos un termopar',above:'por encima',
+zOpt:'Optimum Stoving (Curado Ideal)',zUnder:'Zone Understoving (Subcurado)',zOver:'Zone Overstoving (Sobrecurado)',
+dOpt:'Con {x} °C en el eje X y {y} min por encima de {r} °C, el punto está dentro de la zona ideal.',
+dUnder:'Tiempo insuficiente. Para {x} °C el mínimo de la zona ideal es {lo} min; faltan {d} min.',
+dOver:'Tiempo excesivo. Para {x} °C el máximo de la zona ideal es {hi} min; excede en {d} min.',
+oob:'Atención: el punto ({x} °C; {y} min) está fuera de la escala del gráfico (195–215 °C | 0–14 min). El marcador se fijó en el borde; el diagnóstico usa el valor real.',
+axTime:'Tiempo (min)',axTemp:'Temperatura (°C)',ref:'Referencia',xAxis:'Eje X',coldest:' (más frío)',
+e_few:'El archivo tiene muy pocas líneas para ser un perfil de temperatura.',e_sep:'No se pudo identificar el separador de columnas (tabulación, punto y coma o coma).',
+e_nodata:'No se encontró un bloque de datos numéricos en el archivo.',e_nocol:'No se encontró ninguna columna de termopar.',
+e_noresults:'El PAQ file no tiene resultados de termopares (ProbeResults).',e_novalid:'Ningún termopar con lecturas válidas en el PAQ file.',
+e_binary:'Formato binario no reconocido. Cargue el .paq original de Datapaq o un archivo exportado en texto/CSV.',e_read:'No se pudo leer el archivo.'}
+};
+let LANG='pt';
+try{const sv=localStorage.getItem('pmtLang');if(I18N[sv])LANG=sv;}catch(e){}
+function t(k,v){let s=(I18N[LANG]&&I18N[LANG][k])||I18N.pt[k]||k;if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s;}
+function applyStatic(){
+  document.documentElement.lang={pt:'pt-BR',en:'en',es:'es'}[LANG];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});
+}
+
+/* ================== LEITURA DO ARQUIVO ================== */
+const COLORS=['#2563eb','#ea580c','#16a34a','#9333ea','#db2777','#0891b2','#ca8a04','#4b5563','#dc2626','#65a30d','#7c3aed','#0d9488'];
+const TIME_RE=/time|tempo|hora|elapsed|decorrido|seg|sec|min/i;
+
+function splitLine(line,d){
+  if(line.indexOf('"')<0) return line.split(d).map(s=>s.trim());
+  const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){q=!q;continue;}
+    if(c===d&&!q){out.push(cur.trim());cur='';continue;}
+    cur+=c;
+  }
+  out.push(cur.trim());return out;
+}
+function modeOf(a){const m={};let best=a[0],bc=0;for(const x of a){m[x]=(m[x]||0)+1;if(m[x]>bc){bc=m[x];best=x;}}return best;}
+
+function detectDelimiter(lines){
+  const sample=lines.slice(Math.max(0,lines.length-60));
+  for(const d of ['\t',';',',']){
+    const counts=sample.map(l=>splitLine(l,d).length);
+    const mode=modeOf(counts);
+    const cons=counts.filter(c=>c===mode).length/counts.length;
+    if(mode>=2&&cons>=0.8) return d;
+  }
+  return null;
+}
+function makeNum(dec){
+  return s=>{
+    if(s==null) return NaN;
+    s=String(s).trim();
+    if(s==='') return NaN;
+    if(dec===',') s=s.replace(/\./g,'').replace(',','.');
+    if(!/^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(s)) return NaN;
+    return parseFloat(s);
+  };
+}
+function parseClock(s){
+  const m=String(s).trim().match(/(?:^|\s)(\d{1,3}):(\d{2})(?::(\d{2}(?:[.,]\d+)?))?\s*$/);
+  if(!m) return NaN;
+  if(m[3]===undefined) return (+m[1])*60+(+m[2]);           // mm:ss
+  return (+m[1])*3600+(+m[2])*60+parseFloat(m[3].replace(',','.')); // hh:mm:ss
+}
+
+function looksBinary(text){
+  const n=Math.min(text.length,4000);let bad=0;
+  for(let i=0;i<n;i++){const c=text.charCodeAt(i);if(c===0||(c<9)||(c>13&&c<32))bad++;}
+  return n>0&&bad/n>0.05;
+}
+
+/* Converte o texto do arquivo em {time:[s], probes:[{name,values[]}]} */
+function parseFile(text,opts){
+  if(looksBinary(text)) throw new Error('BINARIO');
+  const lines=text.split(/\r?\n/).map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim().length);
+  if(lines.length<3) throw new Error(t('e_few'));
+  const d=detectDelimiter(lines);
+  if(!d) throw new Error(t('e_sep'));
+  const dec = d===',' ? '.' : ',';
+  const num=makeNum(dec);
+  const split=lines.map(l=>splitLine(l,d));
+  const ncol=modeOf(split.slice(-60).map(r=>r.length));
+  const isData=r=>r.length>=ncol-0&&r.length<=ncol+1&&r.filter(c=>!isNaN(num(c))||!isNaN(parseClock(c))).length>=2;
+  let start=-1;
+  for(let i=0;i<split.length-3;i++){ if(isData(split[i])&&isData(split[i+1])&&isData(split[i+2])&&isData(split[i+3])){start=i;break;} }
+  if(start<0) throw new Error(t('e_nodata'));
+  let header=null;
+  for(let i=start-1;i>=0;i--){ if(split[i].length>=ncol-1&&!isData(split[i])){header=split[i];break;} }
+  const rows=split.slice(start).filter(isData);
+
+  // ---- coluna de tempo
+  const colInfo=[];
+  for(let j=0;j<ncol;j++){
+    const vals=rows.map(r=>r[j]);
+    const clock=vals.filter(v=>!isNaN(parseClock(v))&&isNaN(num(v))).length/vals.length;
+    const numeric=vals.filter(v=>!isNaN(num(v))).length/vals.length;
+    colInfo.push({clock,numeric,name:(header&&header[j])?header[j].replace(/"/g,'').trim():''});
+  }
+  let tcol=colInfo.findIndex(c=>c.clock>=0.8);
+  let tKind='clock';
+  if(tcol<0){
+    tcol=colInfo.findIndex(c=>c.numeric>=0.8&&TIME_RE.test(c.name));
+    tKind='num';
+  }
+  if(tcol<0&&colInfo[0]&&colInfo[0].numeric>=0.8){
+    const v=rows.map(r=>num(r[0]));let inc=0;
+    for(let i=1;i<v.length;i++) if(v[i]>v[i-1]) inc++;
+    if(inc/(v.length-1)>=0.95){tcol=0;tKind='num';}
+  }
+
+  let time=[];
+  if(tcol>=0&&tKind==='clock'){
+    let off=0,prev=null;
+    time=rows.map(r=>{let s=parseClock(r[tcol]);if(prev!==null&&s+off<prev-43200)off+=86400;s+=off;prev=s;return s;});
+  }else if(tcol>=0){
+    let f=1;
+    if(opts.timeUnit==='min') f=60;
+    else if(opts.timeUnit==='auto'&&/min/i.test(colInfo[tcol].name)) f=60;
+    time=rows.map(r=>num(r[tcol])*f);
+  }else{
+    time=rows.map((r,i)=>i*opts.interval);
+  }
+  const t0=time.find(v=>!isNaN(v));
+  time=time.map(v=>v-t0);
+
+  // ---- colunas de termopares
+  const skip=/^(n|nº|n°|no|#|index|índice|indice|amostra|sample|date|data\/hora)$/i;
+  const probes=[];
+  for(let j=0;j<ncol;j++){
+    if(j===tcol) continue;
+    const c=colInfo[j];
+    if(c.numeric<0.7||skip.test(c.name)) continue;
+    let vals=rows.map(r=>num(r[j]));
+    if(opts.tempUnit==='F') vals=vals.map(v=>(v-32)*5/9);
+    vals=vals.map(v=>(v<-60||v>700)?NaN:v); // termopar aberto / fora de faixa
+    if(vals.filter(v=>!isNaN(v)).length<3) continue;
+    probes.push({name:c.name||('TC'+(probes.length+1)),values:vals,include:true});
+  }
+  if(!probes.length) throw new Error(t('e_nocol'));
+  return {time,probes,tcolName:tcol>=0?(colInfo[tcol].name||'coluna '+(tcol+1)):null};
+}
+
+/* ================== CÁLCULOS ================== */
+function maxOf(v){let m=-Infinity;for(const x of v) if(!isNaN(x)&&x>m)m=x;return m;}
+// tempo (s) em que a curva fica >= T, com interpolação linear nos cruzamentos
+function timeAbove(time,vals,T){
+  let s=0;
+  for(let i=0;i<vals.length-1;i++){
+    const a=vals[i],b=vals[i+1],dt=time[i+1]-time[i];
+    if(isNaN(a)||isNaN(b)||isNaN(dt)||dt<=0) continue;
+    if(a>=T&&b>=T) s+=dt;
+    else if(a>=T||b>=T){ s+=dt*(Math.max(a,b)-T)/Math.abs(b-a); }
+  }
+  return s;
+}
+function upperLimit(t){return 12.2-((t-195)/20)*(12.2-6.0);}
+function lowerLimit(t){return t<=200 ? 8.0-((t-195)/5)*1.0 : 7.0-((t-200)/15)*1.8;}
+const sx=t=>80+(Math.max(195,Math.min(215,t))-195)*36;
+const sy=m=>450-Math.max(0,Math.min(14,m))*28;
+const f1=v=>LANG==='en'?v.toFixed(1):v.toFixed(1).replace('.',',');
+
+/* ================== PAQ BINÁRIO (Datapaq, arquivo OLE + blocos ZLIB) ================== */
+function idxStr(u8,str,from){
+  const c=[...str].map(ch=>ch.charCodeAt(0));
+  outer:for(let i=from||0;i<=u8.length-c.length;i++){for(let j=0;j<c.length;j++) if(u8[i+j]!==c[j]) continue outer;return i;}
+  return -1;
+}
+async function inflateZ(bytes){
+  const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function isCFB(buf){return buf.byteLength>=512&&new DataView(buf).getUint32(0,true)===0xE011CFD0;}
+function readCFB(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  const ss=1<<dv.getUint16(0x1E,true),nFat=dv.getUint32(0x2C,true),dir0=dv.getInt32(0x30,true),
+        cutoff=dv.getUint32(0x38,true),mf0=dv.getInt32(0x3C,true),dif0=dv.getInt32(0x44,true),mss=1<<dv.getUint16(0x20,true);
+  const so=id=>(id+1)*ss, i32=o=>o+4<=u8.length?dv.getInt32(o,true):-2;
+  const fatSecs=[];
+  for(let i=0;i<109&&fatSecs.length<nFat;i++){const x=i32(0x4C+i*4);if(x>=0)fatSecs.push(x);}
+  for(let d=dif0,g=0;d>=0&&fatSecs.length<nFat&&g<1e5;g++){for(let i=0;i<ss/4-1&&fatSecs.length<nFat;i++){const x=i32(so(d)+i*4);if(x>=0)fatSecs.push(x);}d=i32(so(d)+ss-4);}
+  const fat=[];for(const f of fatSecs)for(let i=0;i<ss/4;i++)fat.push(i32(so(f)+i*4));
+  const chain=(st,t)=>{const c=[];for(let x=st,g=0;x>=0&&x<t.length+1&&g<1e6;g++){c.push(x);x=t[x];}return c;};
+  const readBig=(st,size)=>{const c=chain(st,fat);if(size==null)size=c.length*ss;const o=new Uint8Array(size);let p=0;for(const x of c){const n=Math.min(ss,size-p);if(n<=0)break;o.set(u8.subarray(so(x),so(x)+n),p);p+=n;}return o;};
+  const dir=readBig(dir0),dd=new DataView(dir.buffer);
+  const ents=[];
+  for(let o=0;o+128<=dir.length;o+=128){
+    const nl=dd.getUint16(o+64,true),type=dir[o+66];if(!type)continue;
+    let name='';for(let k=0;k<Math.max(0,nl/2-1);k++)name+=String.fromCharCode(dd.getUint16(o+k*2,true));
+    ents.push({name,type,start:dd.getInt32(o+116,true),size:dd.getUint32(o+120,true)});
+  }
+  const root=ents.find(e=>e.type===5);
+  const mini=root?readBig(root.start,root.size):new Uint8Array(0);
+  const mfat=[];if(mf0>=0){const m=readBig(mf0),md=new DataView(m.buffer);for(let i=0;i+4<=m.length;i+=4)mfat.push(md.getInt32(i,true));}
+  const read=e=>{
+    if(e.size>=cutoff) return readBig(e.start,e.size);
+    const o=new Uint8Array(e.size);let p=0;
+    for(const x of chain(e.start,mfat)){const n=Math.min(mss,e.size-p);if(n<=0)break;o.set(mini.subarray(x*mss,x*mss+n),p);p+=n;}
+    return o;
+  };
+  return {ents,read};
+}
+async function parsePaqBinary(buf){
+  const cfb=readCFB(buf);
+  const recs=cfb.ents.filter(e=>e.type===2&&/^ProbeResult\d+$/.test(e.name))
+    .sort((a,b)=>parseInt(a.name.slice(11))-parseInt(b.name.slice(11)));
+  if(!recs.length) throw new Error(t('e_noresults'));
+  let interval=null;const probes=[];let len=0;
+  for(const e of recs){
+    let b=cfb.read(e);
+    if(idxStr(b,'ZLIB')===0) b=await inflateZ(b.subarray(8));
+    const k=idxStr(b,'CProbeResult');if(k<0)continue;
+    const off=k+12,dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    const ch=dv.getUint32(off,true),n=dv.getUint32(off+24,true);
+    if(off+28+n*8>b.length)continue;
+    const vals=[];for(let i=0;i<n;i++){const v=dv.getFloat64(off+28+i*8,true);vals.push(Math.abs(v)>1e6||v<-60||v>700?NaN:v);}
+    const si=idxStr(b,'CSampleInterval',off+28+n*8);
+    if(si>=0&&interval==null) interval=dv.getUint32(si+15,true)/1000;
+    if(vals.some(v=>!isNaN(v))){probes.push({name:'TC'+ch,values:vals,include:true});len=Math.max(len,n);}
+  }
+  if(!probes.length) throw new Error(t('e_novalid'));
+  if(!interval||!(interval>0)) interval=parseFloat($('interval').value)||1;
+  // corta o fim do registro em que nenhum canal tem leitura
+  let last=0;for(let i=0;i<len;i++) if(probes.some(p=>!isNaN(p.values[i]))) last=i;
+  probes.forEach(p=>p.values=p.values.slice(0,last+1));
+  const time=[];for(let i=0;i<=last;i++) time.push(i*interval);
+  return {time,probes,tcolName:null,binary:true,interval};
+}
+
+/* ================== INTERFACE ================== */
+let DATA=null,RAW=null;
+const $=id=>document.getElementById(id);
+
+function showMsg(kind,html){const m=$('msg');m.className='msg '+kind;m.innerHTML=html;}
+function clearMsg(){$('msg').className='msg';}
+
+async function load(buf,name){
+  RAW={buf,name};
+  $('fname').textContent=name?(t('file')+name):'';
+  try{
+    if(isCFB(buf)){
+      DATA=await parsePaqBinary(buf);
+    }else{
+      const text=new TextDecoder('iso-8859-1').decode(buf);
+      DATA=parseFile(text,{tempUnit:$('tempUnit').value,timeUnit:$('timeUnit').value,interval:parseFloat($('interval').value)||1});
+    }
+    DATA.probes.forEach((p,i)=>p.color=COLORS[i%COLORS.length]);
+    const dur=DATA.time[DATA.time.length-1]/60;
+    showMsg('info',DATA.binary
+      ? esc(t('msgBin',{n:DATA.probes.length,r:DATA.time.length,i:LANG==='en'?String(DATA.interval):String(DATA.interval).replace('.',','),d:f1(dur)}))
+      : esc(t('msgTxt',{n:DATA.probes.length,r:DATA.time.length,d:f1(dur)}))+
+        (DATA.tcolName?esc(t('msgTcol',{c:DATA.tcolName})):esc(t('msgNoT',{i:$('interval').value}))));
+    render();
+  }catch(e){
+    DATA=null;render();
+    if(e.message==='BINARIO') showMsg('err',esc(t('e_binary')));
+    else showMsg('err',esc(e.message));
+  }
+}
+
+function render(){
+  const tbl=$('probeTable');
+  if(!DATA){
+    tbl.innerHTML='<div class="empty">'+esc(t('noFile'))+'</div>';
+    ['s2','s3','s4','minT','maxT'].forEach(id=>$(id).textContent='—');
+    $('pt').style.display='none';$('oob').style.display='none';
+    $('zoneTitle').textContent=t('waiting');$('zoneTitle').style.color='#94a3b8';
+    $('zoneDesc').textContent=t('waitDesc');
+    $('statusCard').style.borderColor='#cbd5e1';
+    $('prof').innerHTML='<text x="425" y="190" text-anchor="middle" fill="#94a3b8" font-size="14">'+esc(t('curvesEmpty'))+'</text>';
+    $('profLegend').innerHTML='';
+    return;
+  }
+  const {time,probes}=DATA;
+  probes.forEach(p=>p.max=maxOf(p.values));
+  const inc=probes.filter(p=>p.include);
+  let coldest=null;
+  inc.forEach(p=>{if(!coldest||p.max<coldest.max)coldest=p;});
+  let tX=null,tRef=null,yMin=null;
+  if(coldest){
+    tX=coldest.max-5; tRef=tX-10;
+    probes.forEach(p=>p.above=timeAbove(time,p.values,tRef)/60);
+    yMin=coldest.above;
+  }
+
+  // Etapa 1: tabela
+  let h=`<table><thead><tr><th></th><th>${t('thTc')}</th><th class="num">${t('thMax')}</th><th class="num">${t('thTime')}</th></tr></thead><tbody>`;
+  probes.forEach((p,i)=>{
+    const cls=(p===coldest?'coldest':'')+(p.include?'':' off');
+    h+=`<tr class="${cls}"><td><input type="checkbox" data-i="${i}" ${p.include?'checked':''}></td>`+
+       `<td><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p===coldest?'<span class="tag">'+t('tagMin')+'</span>':''}</td>`+
+       `<td class="num">${f1(p.max)}</td><td class="num">${coldest?f1(p.above):'—'}</td></tr>`;
+  });
+  h+='</tbody></table>';
+  tbl.innerHTML=h;
+  tbl.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>{probes[+cb.dataset.i].include=cb.checked;render();}));
+
+  if(!coldest){
+    ['s2','s3','s4'].forEach(id=>$(id).textContent=t('selOne'));
+    $('pt').style.display='none';drawProfile(null,null);return;
+  }
+  $('s2').textContent=`${f1(coldest.max)} °C  (${coldest.name})`;
+  $('s3').textContent=`${f1(coldest.max)} − 5 = ${f1(tX)} °C  (${f1(tX*9/5+32)} °F)`;
+  $('s4').textContent=`${f1(tX)} − 10 = ${f1(tRef)} °C  →  ${f1(yMin)} min ${t('above')}`;
+
+  // Diagnóstico
+  const lo=lowerLimit(tX),hi=upperLimit(tX);
+  $('minT').textContent=f1(lo)+' min';$('maxT').textContent=f1(hi)+' min';
+  let zone,color,desc;
+  if(yMin>=lo&&yMin<=hi){zone=t('zOpt');color='#047857';desc=t('dOpt',{x:f1(tX),y:f1(yMin),r:f1(tRef)});}
+  else if(yMin<lo){zone=t('zUnder');color='#b91c1c';desc=t('dUnder',{x:f1(tX),lo:f1(lo),d:f1(lo-yMin)});}
+  else{zone=t('zOver');color='#b91c1c';desc=t('dOver',{x:f1(tX),hi:f1(hi),d:f1(yMin-hi)});}
+  $('zoneTitle').textContent=zone;$('zoneTitle').style.color=color;$('zoneDesc').textContent=desc;
+  $('statusCard').style.borderColor=color==='#047857'?'#10b981':'#ef4444';
+
+  // Ponto no gráfico PMT
+  const cx=sx(tX),cy=sy(yMin),ok=color==='#047857';
+  $('pt').style.display='';
+  const dot=$('dotP');
+  dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);
+  dot.setAttribute('r',ok?9:13);dot.setAttribute('fill',ok?'#00b050':'#c00000');
+  dot.setAttribute('stroke',ok?'none':'#4a0000');dot.setAttribute('stroke-width',ok?0:2.5);
+  const halo=$('halo');halo.setAttribute('cx',cx);halo.setAttribute('cy',cy);halo.setAttribute('fill',ok?'#00b050':'#c00000');
+  setLine($('chX'),cx,cy,cx,450);setLine($('chY'),80,cy,cx,cy);
+  $('badge').setAttribute('transform',`translate(${Math.max(142,Math.min(738,cx))},${cy<95?cy+40:cy-18})`);
+  $('badgeT').textContent=`${f1(tX)}°C | ${f1(yMin)} min`;
+  const oob=$('oob');
+  if(tX<195||tX>215||yMin>14){oob.style.display='block';oob.textContent=t('oob',{x:f1(tX),y:f1(yMin)});}
+  else oob.style.display='none';
+
+  drawProfile(tX,tRef,coldest);
+}
+function setLine(el,x1,y1,x2,y2){el.setAttribute('x1',x1);el.setAttribute('y1',y1);el.setAttribute('x2',x2);el.setAttribute('y2',y2);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function niceStep(range,target){const raw=range/target,p=Math.pow(10,Math.floor(Math.log10(raw)));const n=raw/p;return (n<1.5?1:n<3?2:n<7?5:10)*p;}
+
+function drawProfile(tX,tRef,coldest){
+  const svg=$('prof');const {time,probes}=DATA;
+  const L=70,R=820,T=24,B=330;
+  const tmax=time[time.length-1]/60||1;
+  let vmin=Infinity,vmax=-Infinity;
+  probes.forEach(p=>p.values.forEach(v=>{if(!isNaN(v)){if(v<vmin)vmin=v;if(v>vmax)vmax=v;}}));
+  const ys=niceStep(vmax-vmin||1,6);vmin=Math.floor(vmin/ys)*ys;vmax=Math.ceil(vmax/ys)*ys;
+  const xs=niceStep(tmax,10);const xmax=Math.ceil(tmax/xs)*xs;
+  const X=m=>L+(m/xmax)*(R-L), Y=v=>B-((v-vmin)/(vmax-vmin))*(B-T);
+  let g=`<rect x="0" y="0" width="850" height="380" fill="#f7f7f7"/><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="#fff"/>`;
+  for(let v=vmin;v<=vmax+1e-9;v+=ys) g+=`<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#e5e5e5"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="#666">${Math.round(v)}</text>`;
+  for(let m=0;m<=xmax+1e-9;m+=xs) g+=`<line x1="${X(m)}" y1="${T}" x2="${X(m)}" y2="${B}" stroke="#e5e5e5"/><text x="${X(m)}" y="${B+18}" text-anchor="middle" font-size="12" fill="#666">${+m.toFixed(2)}</text>`;
+  g+=`<text x="${(L+R)/2}" y="${B+40}" text-anchor="middle" font-size="13" fill="#666">${esc(t('axTime'))}</text>`;
+  g+=`<text x="20" y="${(T+B)/2}" text-anchor="middle" font-size="13" fill="#666" transform="rotate(-90,20,${(T+B)/2})">${esc(t('axTemp'))}</text>`;
+  const stride=Math.max(1,Math.floor(time.length/1500));
+  probes.forEach(p=>{
+    if(!p.include) return;
+    let pts='',d='';
+    for(let i=0;i<time.length;i+=stride){const v=p.values[i];if(isNaN(v)){if(pts){d+=`<polyline points="${pts}" fill="none" stroke="${p.color}" stroke-width="${p===coldest?2.6:1.4}"/>`;pts='';}continue;}pts+=`${X(time[i]/60).toFixed(1)},${Y(v).toFixed(1)} `;}
+    if(pts) d+=`<polyline points="${pts}" fill="none" stroke="${p.color}" stroke-width="${p===coldest?2.6:1.4}"/>`;
+    g+=d;
+  });
+  if(tRef!=null&&tRef>=vmin&&tRef<=vmax){
+    g+=`<line x1="${L}" y1="${Y(tRef)}" x2="${R}" y2="${Y(tRef)}" stroke="#0f172a" stroke-width="1.4" stroke-dasharray="6,4"/>`;
+    g+=`<text x="${R-4}" y="${Y(tRef)-6}" text-anchor="end" font-size="12" font-weight="600" fill="#0f172a">${esc(t('ref'))} ${f1(tRef)} °C</text>`;
+  }
+  if(tX!=null&&tX>=vmin&&tX<=vmax){
+    g+=`<line x1="${L}" y1="${Y(tX)}" x2="${R}" y2="${Y(tX)}" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2,4"/>`;
+    g+=`<text x="${L+6}" y="${Y(tX)-6}" font-size="12" font-weight="600" fill="#2563eb">${esc(t('xAxis'))} ${f1(tX)} °C</text>`;
+  }
+  svg.innerHTML=g;
+  $('profLegend').innerHTML=probes.filter(p=>p.include).map(p=>`<span><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p===coldest?esc(t('coldest')):''}</span>`).join('');
+}
+
+/* ================== DADOS DE EXEMPLO ================== */
+function exampleText(){
+  const tcs=[['TC1',214.0,3.2],['TC2',211.5,3.6],['TC3',208.4,4.1],['TC4',212.7,3.4],['TC5',209.9,3.9],['TC6',213.1,3.0]];
+  const oven=18,end=25,dt=5;
+  let s='Datapaq Insight - Perfil de exemplo\nForno: Low Bake RDL Lining\n\nTempo;'+tcs.map(t=>t[0]).join(';')+'\n';
+  for(let t=0;t<=end*60;t+=dt){
+    const m=t/60;
+    const hh=String(Math.floor(t/3600)).padStart(2,'0'),mm=String(Math.floor(t/60)%60).padStart(2,'0'),ss=String(t%60).padStart(2,'0');
+    const row=tcs.map(([n,p,tau],k)=>{
+      const atEnd=25+(p-25)*(1-Math.exp(-oven/tau));
+      let v=m<=oven?25+(p-25)*(1-Math.exp(-m/tau)):40+(atEnd-40)*Math.exp(-(m-oven)/2.5);
+      v+=0.15*Math.sin(t/37+k);
+      return v.toFixed(1).replace('.',',');
+    });
+    s+=`${hh}:${mm}:${ss};${row.join(';')}\n`;
+  }
+  return s;
+}
+
+/* ================== EVENTOS ================== */
+function readFile(f){
+  const r=new FileReader();
+  r.onload=()=>load(r.result,f.name);
+  r.onerror=()=>showMsg('err',esc(t('e_read')));
+  r.readAsArrayBuffer(f);
+}
+$('file').addEventListener('change',e=>{if(e.target.files[0])readFile(e.target.files[0]);e.target.value='';});
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)readFile(f);});
+$('exampleBtn').addEventListener('click',()=>load(new TextEncoder().encode(exampleText()).buffer,'exemplo.csv'));
+['tempUnit','timeUnit','interval'].forEach(id=>$(id).addEventListener('change',()=>{if(RAW)load(RAW.buf,RAW.name);}));
+$('lang').value=LANG;
+$('lang').addEventListener('change',()=>{
+  LANG=I18N[$('lang').value]?$('lang').value:'pt';
+  try{localStorage.setItem('pmtLang',LANG);}catch(e){}
+  applyStatic();
+  if(RAW) load(RAW.buf,RAW.name); else render();
+});
+applyStatic();render();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#tempUnit,#timeUnit,#interval,#lang').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

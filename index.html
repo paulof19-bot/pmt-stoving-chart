@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PMT Stoving Chart — Leitura de PAQ File</title>
-<meta name="claude:search" content="Ferramenta que lê um arquivo de registrador de temperatura (PAQ file Datapaq original ou exportado em CSV) e plota o ponto de cura no gráfico PMT Stoving Chart da Low Bake RDL Lining. Disponível em português, inglês e espanhol. Lista a máxima de cada termopar, usa a menor menos 5 °C no eixo X e o tempo acima de mais 10 °C abaixo no eixo Y, com diagnóstico de subcura, cura ideal ou supercura e curvas de temperatura.">
+<meta name="claude:search" content="Ferramenta que lê um arquivo de registrador de temperatura (PAQ file Datapaq original ou exportado em CSV) e plota o ponto de cura no gráfico PMT Stoving Chart da Low Bake RDL Lining. Disponível em português, inglês e espanhol. Escolha entre os gráficos Standard RDL Lining e Low Bake RDL Lining e exporte os resultados em PDF. Lista a máxima de cada termopar, usa a menor menos 5 °C no eixo X e o tempo acima de mais 10 °C abaixo no eixo Y, com diagnóstico de subcura, cura ideal ou supercura e curvas de temperatura.">
 <style>
   :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--line:#e2e8f0;--muted:#64748b;--text:#0f172a;--green:#00b050;--red:#c00000;--blue:#2563eb}
   *{box-sizing:border-box}
@@ -62,6 +62,19 @@
   .lang{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#475569}
   .lang select{width:auto;min-width:150px}
   .foot{text-align:center;font-size:13px;color:#64748b;padding:8px 0 4px;border-top:1px solid #e2e8f0}
+  .lining{margin-top:14px}
+  .lining .seglbl{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+  .segbtns{display:flex;gap:4px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;padding:4px;max-width:560px}
+  .segbtns label{flex:1;position:relative}
+  .segbtns input{position:absolute;opacity:0;width:1px;height:1px}
+  .segbtns span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:600;color:#334155;cursor:pointer;text-align:center}
+  .segbtns input:checked+span{background:#1e293b;color:#fff}
+  .segbtns input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+  .btn.primary{background:#1e293b;color:#fff;border-color:#1e293b;min-height:44px;width:100%;font-size:13px;margin-top:14px}
+  .btn.primary:hover{background:#334155}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .pdfmsg{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
+  @media print{.lang,.lining,#pdfBtn,.pdfmsg,.drop,.row,.msg{display:none!important}body{background:#fff}.card{box-shadow:none}}
 </style>
 </head>
 <body>
@@ -71,8 +84,15 @@
     <div class="top"><span class="pill"><span class="dot"></span><span data-i18n="pill">Controle de Processo Térmico (PMT)</span></span>
     <label class="lang"><span data-i18n="langLabel">Idioma</span>
       <select id="lang"><option value="pt">Português (BR)</option><option value="en">English</option><option value="es">Español</option></select></label></div>
-    <h1 data-i18n="title">Gráfico de Cura a partir do PAQ File — Low Bake RDL Lining</h1>
+    <h1 id="appTitle">Gráfico de Cura a partir do PAQ File — Low Bake RDL Lining</h1>
     <p class="sub" data-i18n="sub">Carregue o arquivo do registrador. A página lista a máxima de cada termopar, pega a menor, subtrai 5 °C (eixo X) e mede o tempo acima de (X − 10 °C) (eixo Y).</p>
+    <div class="lining" role="radiogroup" aria-labelledby="liningLbl">
+      <span class="seglbl" id="liningLbl" data-i18n="lining">Tipo de revestimento</span>
+      <div class="segbtns">
+        <label><input type="radio" name="lining" value="std" id="liningStd"><span>Standard RDL Lining</span></label>
+        <label><input type="radio" name="lining" value="low" id="liningLow" checked><span>Low Bake RDL Lining</span></label>
+      </div>
+    </div>
   </header>
 
   <div class="grid">
@@ -143,6 +163,8 @@
           <div><span data-i18n="minIdeal">Tempo mínimo ideal</span><strong id="minT">—</strong></div>
           <div><span data-i18n="maxIdeal">Tempo máximo ideal</span><strong id="maxT">—</strong></div>
         </div>
+        <button class="btn primary" type="button" id="pdfBtn" disabled data-i18n="pdf">Exportar resultados em PDF</button>
+        <div class="pdfmsg" id="pdfMsg" aria-live="polite"></div>
       </div>
     </div>
 
@@ -151,40 +173,8 @@
       <div class="card">
         <div class="chartbox">
           <svg id="pmt" viewBox="0 0 850 540" xmlns="http://www.w3.org/2000/svg">
-            <rect x="0" y="0" width="850" height="540" fill="#f7f7f7"/>
-            <rect x="80" y="58" width="720" height="392" fill="#ffffff"/>
-            <text x="440" y="30" text-anchor="middle" fill="#666" font-size="19" font-weight="500">PMT Stoving Chart For Low Bake RDL Lining</text>
             <defs><clipPath id="clip"><rect x="60" y="45" width="760" height="420"/></clipPath></defs>
-            <g stroke="#d9d9d9" stroke-width="1">
-              <line x1="80" y1="450" x2="800" y2="450"/><line x1="80" y1="394" x2="800" y2="394"/>
-              <line x1="80" y1="338" x2="800" y2="338"/><line x1="80" y1="282" x2="800" y2="282"/>
-              <line x1="80" y1="226" x2="800" y2="226"/><line x1="80" y1="170" x2="800" y2="170"/>
-              <line x1="80" y1="114" x2="800" y2="114"/><line x1="80" y1="58" x2="800" y2="58"/>
-              <line x1="80" y1="58" x2="80" y2="450"/><line x1="260" y1="58" x2="260" y2="450"/>
-              <line x1="440" y1="58" x2="440" y2="450"/><line x1="620" y1="58" x2="620" y2="450"/>
-              <line x1="800" y1="58" x2="800" y2="450"/>
-            </g>
-            <polygon points="80,108.4 800,282 800,304.4 620,287.6 440,270.8 260,254 80,226" fill="#00b050" fill-opacity="0.035"/>
-            <rect x="335" y="96" width="160" height="27" fill="#ff7c7c"/>
-            <text x="415" y="114" text-anchor="middle" fill="#111" font-size="12.5" font-weight="500">Zone Overstoving</text>
-            <rect x="162" y="343" width="158" height="27" fill="#ff7c7c"/>
-            <text x="241" y="361" text-anchor="middle" fill="#111" font-size="12.5" font-weight="500">Zone Understoving</text>
-            <text x="142" y="199" fill="#00b050" font-size="13" font-weight="500">Optimum Stoving</text>
-            <line x1="80" y1="108.4" x2="800" y2="282" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>
-            <polyline points="80,226 260,254 440,270.8 620,287.6 800,304.4" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-            <g fill="#666" font-size="13" text-anchor="end">
-              <text x="68" y="455">0</text><text x="68" y="399">2</text><text x="68" y="343">4</text><text x="68" y="287">6</text>
-              <text x="68" y="231">8</text><text x="68" y="175">10</text><text x="68" y="119">12</text><text x="68" y="63">14</text>
-            </g>
-            <text x="26" y="254" text-anchor="middle" fill="#666" font-size="14" transform="rotate(-90,26,254)">Stoving Time (Minutes)</text>
-            <g fill="#555" font-size="13" text-anchor="middle">
-              <text x="80" y="474">195</text><text x="80" y="494">383</text>
-              <text x="260" y="474">200</text><text x="260" y="494">392</text>
-              <text x="440" y="474">205</text><text x="440" y="494">401</text>
-              <text x="620" y="474">210</text><text x="620" y="494">410</text>
-              <text x="800" y="474">215</text><text x="800" y="494">419</text>
-            </g>
-            <text x="440" y="522" text-anchor="middle" fill="#666" font-size="13" data-i18n="xCaption">Temperatura considerada (menor máxima − 5 °C)  ·  °C / °F</text>
+            <g id="pmtBase"></g>
             <g id="pt" clip-path="url(#clip)" style="display:none">
               <line id="chX" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4"/>
               <line id="chY" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,4"/>
@@ -223,7 +213,7 @@
 
 /* ================== IDIOMAS ================== */
 const I18N={
-pt:{pill:'Controle de Processo Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Cura a partir do PAQ File — Low Bake RDL Lining',
+pt:{lining:'Tipo de revestimento',pdf:'Exportar resultados em PDF',pdfWorking:'Gerando PDF…',pdfSaved:'PDF salvo.',pdfDeclined:'Download cancelado.',pdfErr:'Não foi possível gerar o PDF. Verifique a conexão com a internet ou use Ctrl+P → Salvar como PDF.',pdfTitle:'Relatório de cura PMT',pdfFile:'Arquivo',pdfLining:'Revestimento',pdfGen:'Gerado em',pdfData:'Leituras',pdfDataV:'{n} termopares, {r} leituras, {d} min de registro',pdfX:'Eixo X (temperatura considerada)',pdfRef:'Temperatura de referência',pdfY:'Eixo Y (tempo acima da referência)',pdfRange:'Faixa ideal nessa temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado no cálculo',yes:'Sim',no:'Não',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regra aplicada: menor temperatura máxima − 5 °C = eixo X; tempo do termopar mais frio acima de (eixo X − 10 °C) = eixo Y.',pill:'Controle de Processo Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Cura a partir do PAQ File — {c}',
 sub:'Carregue o arquivo do registrador. A página lista a máxima de cada termopar, pega a menor, subtrai 5 °C (eixo X) e mede o tempo acima de (X − 10 °C) (eixo Y).',
 inputFile:'Arquivo de entrada',dropMain:'Clique ou arraste o PAQ file aqui',dropSub:'.paq original do Datapaq, ou exportado em .csv / .txt',
 tempUnit:'Unidade de temperatura',timeCol:'Coluna de tempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) se não houver coluna de tempo',
@@ -242,13 +232,13 @@ zOpt:'Optimum Stoving (Cura Ideal)',zUnder:'Zone Understoving (Subcura)',zOver:'
 dOpt:'Com {x} °C no eixo X e {y} min acima de {r} °C, o ponto está dentro da zona ideal.',
 dUnder:'Tempo insuficiente. Para {x} °C o mínimo da zona ideal é {lo} min; faltam {d} min.',
 dOver:'Tempo excessivo. Para {x} °C o máximo da zona ideal é {hi} min; excede em {d} min.',
-oob:'Atenção: o ponto ({x} °C; {y} min) está fora da escala do gráfico (195–215 °C | 0–14 min). O marcador foi fixado na borda; o diagnóstico usa o valor real.',
+oob:'Atenção: o ponto ({x} °C; {y} min) está fora da escala do gráfico ({r}). O marcador foi fixado na borda; o diagnóstico usa o valor real.',
 axTime:'Tempo (min)',axTemp:'Temperatura (°C)',ref:'Referência',xAxis:'Eixo X',coldest:' (mais frio)',
 e_few:'O arquivo tem poucas linhas para ser um perfil de temperatura.',e_sep:'Não foi possível identificar o separador de colunas (tab, ponto e vírgula ou vírgula).',
 e_nodata:'Não encontrei um bloco de dados numéricos no arquivo.',e_nocol:'Nenhuma coluna de termopar encontrada.',
 e_noresults:'O PAQ file não tem resultados de termopares (ProbeResults).',e_novalid:'Nenhum termopar com leituras válidas no PAQ file.',
 e_binary:'Formato binário não reconhecido. Carregue o .paq original do Datapaq ou um arquivo exportado em texto/CSV.',e_read:'Não foi possível ler o arquivo.'},
-en:{pill:'Thermal Process Control (PMT)',langLabel:'Language',title:'Stoving Chart from PAQ File — Low Bake RDL Lining',
+en:{lining:'Lining type',pdf:'Export results to PDF',pdfWorking:'Generating PDF…',pdfSaved:'PDF saved.',pdfDeclined:'Download cancelled.',pdfErr:'The PDF could not be generated. Check the internet connection or use Ctrl+P → Save as PDF.',pdfTitle:'PMT cure report',pdfFile:'File',pdfLining:'Lining',pdfGen:'Generated on',pdfData:'Readings',pdfDataV:'{n} thermocouples, {r} readings, {d} min logged',pdfX:'X axis (considered temperature)',pdfRef:'Reference temperature',pdfY:'Y axis (time above reference)',pdfRange:'Optimum range at this temperature',pdfProbes:'Peak temperature per thermocouple',pdfIncl:'Used in calculation',yes:'Yes',no:'No',pdfChart:'PMT chart',pdfPage:'Page {p} of {n}',pdfNote:'Rule applied: lowest peak temperature − 5 °C = X axis; time the coldest thermocouple stays above (X axis − 10 °C) = Y axis.',pill:'Thermal Process Control (PMT)',langLabel:'Language',title:'Stoving Chart from PAQ File — {c}',
 sub:'Load the logger file. The page lists the peak of each thermocouple, takes the lowest, subtracts 5 °C (X axis) and measures the time above (X − 10 °C) (Y axis).',
 inputFile:'Input file',dropMain:'Click or drag the PAQ file here',dropSub:'Original Datapaq .paq, or exported as .csv / .txt',
 tempUnit:'Temperature unit',timeCol:'Time column',auto:'Automatic',sec:'Seconds',min:'Minutes',interval:'Interval (s) if there is no time column',
@@ -267,13 +257,13 @@ zOpt:'Optimum Stoving',zUnder:'Zone Understoving',zOver:'Zone Overstoving',
 dOpt:'With {x} °C on the X axis and {y} min above {r} °C, the point is inside the optimum zone.',
 dUnder:'Insufficient time. At {x} °C the optimum zone minimum is {lo} min; {d} min short.',
 dOver:'Excessive time. At {x} °C the optimum zone maximum is {hi} min; {d} min over.',
-oob:'Warning: the point ({x} °C; {y} min) is outside the chart scale (195–215 °C | 0–14 min). The marker was pinned to the edge; the diagnosis uses the actual value.',
+oob:'Warning: the point ({x} °C; {y} min) is outside the chart scale ({r}). The marker was pinned to the edge; the diagnosis uses the actual value.',
 axTime:'Time (min)',axTemp:'Temperature (°C)',ref:'Reference',xAxis:'X axis',coldest:' (coldest)',
 e_few:'The file has too few lines to be a temperature profile.',e_sep:'Could not identify the column separator (tab, semicolon or comma).',
 e_nodata:'No block of numeric data was found in the file.',e_nocol:'No thermocouple column found.',
 e_noresults:'The PAQ file has no thermocouple results (ProbeResults).',e_novalid:'No thermocouple with valid readings in the PAQ file.',
 e_binary:'Unrecognized binary format. Load the original Datapaq .paq or a file exported as text/CSV.',e_read:'The file could not be read.'},
-es:{pill:'Control de Proceso Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Curado a partir del PAQ File — Low Bake RDL Lining',
+es:{lining:'Tipo de revestimiento',pdf:'Exportar resultados en PDF',pdfWorking:'Generando PDF…',pdfSaved:'PDF guardado.',pdfDeclined:'Descarga cancelada.',pdfErr:'No se pudo generar el PDF. Verifique la conexión a internet o use Ctrl+P → Guardar como PDF.',pdfTitle:'Informe de curado PMT',pdfFile:'Archivo',pdfLining:'Revestimiento',pdfGen:'Generado el',pdfData:'Lecturas',pdfDataV:'{n} termopares, {r} lecturas, {d} min de registro',pdfX:'Eje X (temperatura considerada)',pdfRef:'Temperatura de referencia',pdfY:'Eje Y (tiempo por encima de la referencia)',pdfRange:'Rango ideal a esta temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado en el cálculo',yes:'Sí',no:'No',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regla aplicada: menor temperatura máxima − 5 °C = eje X; tiempo del termopar más frío por encima de (eje X − 10 °C) = eje Y.',pill:'Control de Proceso Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Curado a partir del PAQ File — {c}',
 sub:'Cargue el archivo del registrador. La página lista la máxima de cada termopar, toma la menor, resta 5 °C (eje X) y mide el tiempo por encima de (X − 10 °C) (eje Y).',
 inputFile:'Archivo de entrada',dropMain:'Haga clic o arrastre el PAQ file aquí',dropSub:'.paq original de Datapaq, o exportado en .csv / .txt',
 tempUnit:'Unidad de temperatura',timeCol:'Columna de tiempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) si no hay columna de tiempo',
@@ -292,7 +282,7 @@ zOpt:'Optimum Stoving (Curado Ideal)',zUnder:'Zone Understoving (Subcurado)',zOv
 dOpt:'Con {x} °C en el eje X y {y} min por encima de {r} °C, el punto está dentro de la zona ideal.',
 dUnder:'Tiempo insuficiente. Para {x} °C el mínimo de la zona ideal es {lo} min; faltan {d} min.',
 dOver:'Tiempo excesivo. Para {x} °C el máximo de la zona ideal es {hi} min; excede en {d} min.',
-oob:'Atención: el punto ({x} °C; {y} min) está fuera de la escala del gráfico (195–215 °C | 0–14 min). El marcador se fijó en el borde; el diagnóstico usa el valor real.',
+oob:'Atención: el punto ({x} °C; {y} min) está fuera de la escala del gráfico ({r}). El marcador se fijó en el borde; el diagnóstico usa el valor real.',
 axTime:'Tiempo (min)',axTemp:'Temperatura (°C)',ref:'Referencia',xAxis:'Eje X',coldest:' (más frío)',
 e_few:'El archivo tiene muy pocas líneas para ser un perfil de temperatura.',e_sep:'No se pudo identificar el separador de columnas (tabulación, punto y coma o coma).',
 e_nodata:'No se encontró un bloque de datos numéricos en el archivo.',e_nocol:'No se encontró ninguna columna de termopar.',
@@ -305,6 +295,69 @@ function t(k,v){let s=(I18N[LANG]&&I18N[LANG][k])||I18N.pt[k]||k;if(v)for(const 
 function applyStatic(){
   document.documentElement.lang={pt:'pt-BR',en:'en',es:'es'}[LANG];
   document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});
+  const h=document.getElementById('appTitle');if(h)h.textContent=t('title',{c:CH.name});
+  document.title='PMT Stoving Chart — '+CH.name;
+}
+
+
+/* ================== GRÁFICOS PMT (dados lidos dos gráficos originais) ================== */
+const CHARTS={
+  low:{key:'LowBake',name:'Low Bake RDL Lining',xmin:195,xmax:210,xstep:5,ymax:14,ystep:2,
+    upper:{type:'linear',pts:[[195,12.2],[210,7.55]]},
+    lower:{type:'linear',pts:[[195,8.0],[200,7.0],[205,6.4],[210,5.8]]},
+    over:{t:204.4,m:12.3,w:160},under:{t:199.4,m:3.3,w:158},opt:{t:196.3,m:9.5}},
+  std:{key:'Standard',name:'Standard RDL Lining',xmin:220,xmax:265,xstep:5,ymax:18,ystep:2,
+    upper:{type:'spline',pts:[[220,16.2],[225,13.95],[230,12.2],[235,10.5],[240,9.0],[245,7.5],[250,6.1],[255,5.0],[260,4.15],[265,3.4]]},
+    lower:{type:'spline',pts:[[220,9.4],[225,8.0],[230,6.85],[235,5.7],[240,4.7],[245,3.85],[250,3.15],[255,2.55],[260,2.05],[265,1.8]]},
+    over:{t:247.1,m:13.35,w:150},under:{t:228.9,m:2.95,w:150},opt:{t:226,m:10.0}}
+};
+let CH=CHARTS.low;
+try{const sv=localStorage.getItem('pmtLining');if(CHARTS[sv])CH=CHARTS[sv];}catch(e){}
+function monoTangents(P){
+  const n=P.length,d=[],m=new Array(n);
+  for(let i=0;i<n-1;i++) d.push((P[i+1][1]-P[i][1])/(P[i+1][0]-P[i][0]));
+  m[0]=d[0];m[n-1]=d[n-2];
+  for(let i=1;i<n-1;i++) m[i]=d[i-1]*d[i]<=0?0:(d[i-1]+d[i])/2;
+  for(let i=0;i<n-1;i++){
+    if(d[i]===0){m[i]=0;m[i+1]=0;continue;}
+    const a=m[i]/d[i],b=m[i+1]/d[i],q=a*a+b*b;
+    if(q>9){const k=3/Math.sqrt(q);m[i]=k*a*d[i];m[i+1]=k*b*d[i];}
+  }
+  return m;
+}
+function curveAt(c,T){
+  const P=c.pts,n=P.length;
+  if(T<=P[0][0]){const [x0,y0]=P[0],[x1,y1]=P[1];return y0+(T-x0)*(y1-y0)/(x1-x0);}
+  if(T>=P[n-1][0]){const [x0,y0]=P[n-2],[x1,y1]=P[n-1];return y1+(T-x1)*(y1-y0)/(x1-x0);}
+  let k=0;while(T>P[k+1][0])k++;
+  const [xa,ya]=P[k],[xb,yb]=P[k+1],h=xb-xa,u=(T-xa)/h;
+  if(c.type!=='spline') return ya+(yb-ya)*u;
+  const m=c._m||(c._m=monoTangents(P));
+  const u2=u*u,u3=u2*u;
+  return (2*u3-3*u2+1)*ya+(u3-2*u2+u)*h*m[k]+(3*u2-2*u3)*yb+(u3-u2)*h*m[k+1];
+}
+function drawPmtChart(){
+  const c=CH,X=T=>80+(T-c.xmin)/(c.xmax-c.xmin)*720,Y=m=>450-Math.max(0,Math.min(c.ymax,m))/c.ymax*392;
+  let g=`<rect x="0" y="0" width="850" height="540" fill="#f7f7f7"/><rect x="80" y="58" width="720" height="392" fill="#ffffff"/>`;
+  g+=`<text x="440" y="30" text-anchor="middle" fill="#666" font-size="19" font-weight="500">PMT Stoving Chart For ${esc(c.name)}</text>`;
+  let grid='',yl='',xl='';
+  for(let m=0;m<=c.ymax+1e-9;m+=c.ystep){const y=Y(m).toFixed(1);grid+=`<line x1="80" y1="${y}" x2="800" y2="${y}"/>`;yl+=`<text x="68" y="${(+y+5).toFixed(1)}">${m}</text>`;}
+  for(let T=c.xmin;T<=c.xmax+1e-9;T+=c.xstep){const x=X(T).toFixed(1);grid+=`<line x1="${x}" y1="58" x2="${x}" y2="450"/>`;xl+=`<text x="${x}" y="474">${T}</text><text x="${x}" y="494">${Math.round(T*9/5+32)}</text>`;}
+  g+=`<g stroke="#d9d9d9" stroke-width="1">${grid}</g>`;
+  const N=150,up=[],lo=[];
+  for(let i=0;i<=N;i++){const T=c.xmin+(c.xmax-c.xmin)*i/N,x=X(T).toFixed(1);
+    up.push(x+','+Y(curveAt(c.upper,T)).toFixed(1));lo.push(x+','+Y(curveAt(c.lower,T)).toFixed(1));}
+  g+=`<polygon points="${up.join(' ')} ${lo.slice().reverse().join(' ')}" fill="#00b050" fill-opacity="0.035"/>`;
+  const box=(b,txt)=>`<rect x="${(X(b.t)-b.w/2).toFixed(1)}" y="${(Y(b.m)-13.5).toFixed(1)}" width="${b.w}" height="27" fill="#ff7c7c"/><text x="${X(b.t).toFixed(1)}" y="${(Y(b.m)+4.5).toFixed(1)}" text-anchor="middle" fill="#111" font-size="12.5" font-weight="500">${txt}</text>`;
+  g+=box(c.over,'Zone Overstoving')+box(c.under,'Zone Understoving');
+  g+=`<circle cx="${X(c.opt.t).toFixed(1)}" cy="${Y(c.opt.m).toFixed(1)}" r="8" fill="#00b050"/><text x="${(X(c.opt.t)+15).toFixed(1)}" y="${(Y(c.opt.m)+4.5).toFixed(1)}" fill="#00b050" font-size="13" font-weight="500">Optimum Stoving</text>`;
+  g+=`<polyline points="${up.join(' ')}" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g+=`<polyline points="${lo.join(' ')}" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g+=`<g fill="#666" font-size="13" text-anchor="end">${yl}</g>`;
+  g+=`<text x="26" y="254" text-anchor="middle" fill="#666" font-size="14" transform="rotate(-90,26,254)">Stoving Time (Minutes)</text>`;
+  g+=`<g fill="#555" font-size="13" text-anchor="middle">${xl}</g>`;
+  g+=`<text x="440" y="522" text-anchor="middle" fill="#666" font-size="13">${esc(t('xCaption'))}</text>`;
+  $('pmtBase').innerHTML=g;
 }
 
 /* ================== LEITURA DO ARQUIVO ================== */
@@ -441,10 +494,10 @@ function timeAbove(time,vals,T){
   }
   return s;
 }
-function upperLimit(t){return 12.2-((t-195)/20)*(12.2-6.0);}
-function lowerLimit(t){return t<=200 ? 8.0-((t-195)/5)*1.0 : 7.0-((t-200)/15)*1.8;}
-const sx=t=>80+(Math.max(195,Math.min(215,t))-195)*36;
-const sy=m=>450-Math.max(0,Math.min(14,m))*28;
+function upperLimit(T){return curveAt(CH.upper,T);}
+function lowerLimit(T){return curveAt(CH.lower,T);}
+const sx=T=>80+(Math.max(CH.xmin,Math.min(CH.xmax,T))-CH.xmin)/(CH.xmax-CH.xmin)*720;
+const sy=m=>450-Math.max(0,Math.min(CH.ymax,m))/CH.ymax*392;
 const f1=v=>LANG==='en'?v.toFixed(1):v.toFixed(1).replace('.',',');
 
 /* ================== PAQ BINÁRIO (Datapaq, arquivo OLE + blocos ZLIB) ================== */
@@ -545,7 +598,10 @@ async function load(buf,name){
   }
 }
 
+let LAST=null;
 function render(){
+  drawPmtChart();
+  LAST=null;$('pdfBtn').disabled=true;
   const tbl=$('probeTable');
   if(!DATA){
     tbl.innerHTML='<div class="empty">'+esc(t('noFile'))+'</div>';
@@ -612,9 +668,11 @@ function render(){
   $('badge').setAttribute('transform',`translate(${Math.max(142,Math.min(738,cx))},${cy<95?cy+40:cy-18})`);
   $('badgeT').textContent=`${f1(tX)}°C | ${f1(yMin)} min`;
   const oob=$('oob');
-  if(tX<195||tX>215||yMin>14){oob.style.display='block';oob.textContent=t('oob',{x:f1(tX),y:f1(yMin)});}
+  if(tX<CH.xmin||tX>CH.xmax||yMin>CH.ymax){oob.style.display='block';oob.textContent=t('oob',{x:f1(tX),y:f1(yMin),r:`${CH.xmin}–${CH.xmax} °C | 0–${CH.ymax} min`});}
   else oob.style.display='none';
 
+  LAST={coldest,tX,tRef,yMin,lo,hi,zone,ok,desc,s2:$('s2').textContent,s3:$('s3').textContent,s4:$('s4').textContent};
+  $('pdfBtn').disabled=false;
   drawProfile(tX,tRef,coldest);
 }
 function setLine(el,x1,y1,x2,y2){el.setAttribute('x1',x1);el.setAttribute('y1',y1);el.setAttribute('x2',x2);el.setAttribute('y2',y2);}
@@ -697,6 +755,123 @@ $('lang').addEventListener('change',()=>{
   if(RAW) load(RAW.buf,RAW.name); else render();
 });
 applyStatic();render();
+
+/* ================== TIPO DE REVESTIMENTO ================== */
+(CH===CHARTS.std?$('liningStd'):$('liningLow')).checked=true;
+document.querySelectorAll('input[name=lining]').forEach(r=>r.addEventListener('change',()=>{
+  if(!r.checked) return;
+  CH=CHARTS[r.value]||CHARTS.low;
+  try{localStorage.setItem('pmtLining',r.value);}catch(e){}
+  applyStatic();render();
+}));
+applyStatic();render();
+
+/* ================== EXPORTAR PDF ================== */
+let DL=null;
+try{if(window.claude&&typeof window.claude.use==='function') window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});}catch(e){}
+function loadJsPDF(){
+  if(window.jspdf&&window.jspdf.jsPDF) return Promise.resolve();
+  return new Promise((res,rej)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.onload=()=>window.jspdf&&window.jspdf.jsPDF?res():rej(new Error('jsPDF'));
+    sc.onerror=()=>rej(new Error('jsPDF'));
+    document.head.appendChild(sc);
+  });
+}
+function svgToPng(svg,scale){
+  return new Promise((res,rej)=>{
+    const vb=svg.viewBox.baseVal,cl=svg.cloneNode(true);
+    cl.setAttribute('width',vb.width);cl.setAttribute('height',vb.height);
+    cl.setAttribute('style','font-family:Helvetica,Arial,sans-serif');
+    const img=new Image();
+    img.onload=()=>{const c=document.createElement('canvas');c.width=vb.width*scale;c.height=vb.height*scale;
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/png'));};
+    img.onerror=()=>rej(new Error('svg'));
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(cl));
+  });
+}
+const pdfS=v=>String(v).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/−/g,'-').replace(/→/g,'->').replace(/…/g,'...');
+async function buildPdf(){
+  await loadJsPDF();
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,M=14,CW=W-2*M,now=new Date();
+  const L=LAST,okC=L.ok?[4,120,87]:[185,28,28],okBg=L.ok?[220,252,231]:[254,226,226];
+  const txt=(v,x,y,o)=>doc.text(pdfS(v),x,y,o||{});
+  // cabeçalho
+  doc.setFillColor(30,41,59);doc.rect(0,0,W,26,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(16);txt(t('pdfTitle'),M,12);
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);txt('PMT Stoving Chart — '+CH.name,M,19.5);
+  txt(now.toLocaleString({pt:'pt-BR',en:'en-US',es:'es-ES'}[LANG]),W-M,19.5,{align:'right'});
+  // dados do arquivo
+  let y=35;doc.setTextColor(15,23,42);doc.setFontSize(9.5);
+  const dur=DATA.time[DATA.time.length-1]/60;
+  [[t('pdfFile'),(RAW&&RAW.name)||'—'],[t('pdfLining'),CH.name],[t('pdfData'),t('pdfDataV',{n:DATA.probes.length,r:DATA.time.length,d:f1(dur)})]].forEach(([k,v])=>{
+    doc.setFont('helvetica','bold');txt(k+':',M,y);doc.setFont('helvetica','normal');
+    const lines=doc.splitTextToSize(pdfS(v),CW-32);doc.text(lines,M+32,y);y+=5*lines.length;
+  });
+  // resultado
+  y+=3;doc.setFillColor(...okBg);doc.roundedRect(M,y,CW,26,2,2,'F');
+  doc.setTextColor(...okC);doc.setFont('helvetica','bold');doc.setFontSize(14);txt(L.zone,M+5,y+9);
+  doc.setTextColor(30,41,59);doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  doc.text(doc.splitTextToSize(pdfS(L.desc),CW-10),M+5,y+16);y+=32;
+  // números-chave
+  const cards=[[t('pdfX'),f1(L.tX)+' °C'],[t('pdfRef'),f1(L.tRef)+' °C'],[t('pdfY'),f1(L.yMin)+' min'],[t('pdfRange'),f1(L.lo)+' – '+f1(L.hi)+' min']];
+  const bw=(CW-9)/4;
+  cards.forEach(([k,v],i)=>{const x=M+i*(bw+3);doc.setFillColor(248,250,252);doc.setDrawColor(226,232,240);doc.roundedRect(x,y,bw,19,1.5,1.5,'FD');
+    doc.setFontSize(7.5);doc.setTextColor(100,116,139);doc.text(doc.splitTextToSize(pdfS(k),bw-5),x+2.5,y+5);
+    doc.setFontSize(12);doc.setFont('helvetica','bold');doc.setTextColor(15,23,42);txt(v,x+2.5,y+16);doc.setFont('helvetica','normal');});
+  y+=26;
+  // gráfico PMT
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(15,23,42);txt(t('pdfChart'),M,y);y+=3;
+  const imgP=await svgToPng($('pmt'),2),hP=CW*540/850;doc.addImage(imgP,'PNG',M,y,CW,hP);y+=hP+5;
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(100,116,139);doc.text(doc.splitTextToSize(pdfS(t('pdfNote')),CW),M,y);
+  // página 2
+  doc.addPage();y=20;doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(12);txt(t('steps'),M,y);y+=7;
+  [[1,t('st1'),null],[2,t('st2'),L.s2],[3,t('st3'),L.s3],[4,t('st4'),L.s4]].forEach(([n,k,v])=>{
+    doc.setFillColor(30,41,59);doc.circle(M+3,y-1.2,3,'F');doc.setTextColor(255,255,255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');txt(String(n),M+3,y,{align:'center'});
+    doc.setTextColor(100,116,139);doc.setFont('helvetica','normal');doc.setFontSize(8.5);const kl=doc.splitTextToSize(pdfS(k),CW-10);doc.text(kl,M+9,y);y+=4*kl.length;
+    if(v){doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(10.5);txt(v,M+9,y+1);y+=6;}
+    y+=2;
+  });
+  // tabela de termopares
+  y+=2;doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(15,23,42);txt(t('pdfProbes'),M,y);y+=5;
+  const cols=[[t('thTc'),M+2,'left'],[t('thMax'),M+80,'right'],[t('thTime'),M+130,'right'],[t('pdfIncl'),M+CW-2,'right']];
+  doc.setFillColor(241,245,249);doc.rect(M,y,CW,7,'F');doc.setFontSize(8.5);doc.setTextColor(71,85,105);
+  cols.forEach(([h,x,al])=>txt(h,x,y+4.8,{align:al}));y+=7;
+  DATA.probes.forEach((p,i)=>{
+    if(y>270){doc.addPage();y=20;}
+    const cold=p===L.coldest;
+    if(cold){doc.setFillColor(239,246,255);doc.rect(M,y,CW,7,'F');}
+    doc.setDrawColor(241,245,249);doc.line(M,y+7,M+CW,y+7);
+    doc.setFont('helvetica',cold?'bold':'normal');doc.setFontSize(9.5);doc.setTextColor(15,23,42);
+    txt(p.name+(cold?'  ('+t('tagMin')+')':''),M+2,y+4.8);txt(f1(p.max),M+80,y+4.8,{align:'right'});
+    txt(f1(p.above),M+130,y+4.8,{align:'right'});txt(p.include?t('yes'):t('no'),M+CW-2,y+4.8,{align:'right'});y+=7;
+  });
+  // curvas
+  y+=8;const hC=CW*380/850;if(y+hC+8>285){doc.addPage();y=20;}
+  doc.setFont('helvetica','bold');doc.setFontSize(12);txt(t('curves'),M,y);y+=3;
+  const imgC=await svgToPng($('prof'),2);doc.addImage(imgC,'PNG',M,y,CW,hC);
+  // rodapé
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(148,163,184);
+    doc.setDrawColor(226,232,240);doc.line(M,287,W-M,287);txt('by Paulo Silva / Aratu',M,292);txt(t('pdfPage',{p:i,n}),W-M,292,{align:'right'});}
+  const pad=v=>String(v).padStart(2,'0');
+  const base=((RAW&&RAW.name)||'resultado').replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/_+/g,'_').slice(0,60);
+  return {blob:doc.output('blob'),name:`PMT_${CH.key}_${base}_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}.pdf`,doc};
+}
+$('pdfBtn').addEventListener('click',async()=>{
+  if(!LAST||!DATA) return;
+  const b=$('pdfBtn'),m=$('pdfMsg');b.disabled=true;m.style.color='';m.textContent=t('pdfWorking');
+  try{
+    const r=await buildPdf();
+    if(DL){
+      try{await DL.save({filename:r.name,data:r.blob});m.textContent=t('pdfSaved');}
+      catch(e){m.textContent=e&&e.code==='declined'?t('pdfDeclined'):t('pdfErr');}
+    }else{r.doc.save(r.name);m.textContent=t('pdfSaved')+' '+r.name;}
+  }catch(e){console.error(e);m.style.color='#b91c1c';m.textContent=t('pdfErr');}
+  finally{b.disabled=!LAST;}
+});
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#tempUnit,#timeUnit,#interval,#lang').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>

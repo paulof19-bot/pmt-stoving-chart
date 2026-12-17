@@ -9,6 +9,8 @@ A página toda é um único arquivo, `index.html`. Ela roda inteira no navegador
 
 **Site:** https://paulof19-bot.github.io/pmt-stoving-chart/
 
+> **Aviso legal:** a janela de cura recomendada nos gráficos PMT é uma diretriz técnica e não constitui garantia do desempenho final do revestimento. Operar dentro da área verde (*Optimum Stoving*) indica que se pode esperar uma cura satisfatória, mas a qualidade final do revestimento deve ser validada por meio de testes apropriados.
+
 ---
 
 ## Sumário
@@ -37,6 +39,7 @@ A página toda é um único arquivo, `index.html`. Ela roda inteira no navegador
    - **Diagnóstico:** *Optimum Stoving* (cura ideal), *Zone Understoving* (subcura) ou *Zone Overstoving* (supercura), com o tempo mínimo e máximo ideal para aquela temperatura.
    - **Gráfico PMT** com o ponto marcado e **curvas de temperatura** de todos os termopares.
 5. Clique em **Exportar resultados em PDF** para baixar um relatório de 2 páginas.
+   O relatório traz o mesmo aviso legal da tela.
 6. O seletor **Idioma**, no canto superior direito, troca a tela e o PDF entre português, inglês e espanhol.
 
 **Botão "Carregar dados de exemplo":** carrega uma corrida simulada, útil para treinamento ou para testar a página sem um arquivo real.
@@ -219,6 +222,7 @@ Ao clicar em **Exportar resultados em PDF**:
 3. `buildPdf()` monta um A4 retrato:
    - **Página 1:** cabeçalho, arquivo, revestimento, leituras, faixa colorida com o diagnóstico, 4 quadros (eixo X, referência, eixo Y, faixa ideal), gráfico PMT e a regra aplicada.
    - **Página 2:** cálculo passo a passo, tabela de termopares (o mais frio destacado) e curvas de temperatura. Se houver muitos termopares, abre página nova.
+   - **Aviso legal** logo abaixo do gráfico PMT, na página 1 (texto da chave `disc`, no idioma escolhido).
    - Rodapé em todas as páginas: "by Paulo Silva / Aratu" e "Página X de Y".
 4. Nome do arquivo: `PMT_<LowBake|Standard>_<nome do .paq>_<AAAA-MM-DD>.pdf`
 5. Download:
@@ -273,6 +277,10 @@ novo:{key:'Novo', name:'Nome Do Revestimento', xmin:200, xmax:240, xstep:5, ymax
 ### Mudar a regra (−5 °C / −10 °C)
 
 Em `render()`, procure `tX=coldest.max-5; tRef=tX-10;`. Atualize também os textos `st3`, `st4` e `pdfNote` nos três idiomas.
+
+### Alterar o aviso legal
+
+O texto fica nas chaves `discTitle` e `disc` de `I18N` (pt, en, es). Ele aparece abaixo do gráfico PMT na tela e na página 1 do PDF. Altere nos três idiomas, e também no topo deste README.
 
 ### Mudar a faixa de leituras válidas
 

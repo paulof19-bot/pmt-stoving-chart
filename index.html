@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PMT Stoving Chart — Leitura de PAQ File</title>
-<meta name="claude:search" content="Ferramenta que lê um arquivo de registrador de temperatura (PAQ file Datapaq original ou exportado em CSV) e plota o ponto de cura no gráfico PMT Stoving Chart da Low Bake RDL Lining. Disponível em português, inglês e espanhol. Escolha entre os gráficos Standard RDL Lining e Low Bake RDL Lining e exporte os resultados em PDF. Lista a máxima de cada termopar, usa a menor menos 5 °C no eixo X e o tempo acima de mais 10 °C abaixo no eixo Y, com diagnóstico de subcura, cura ideal ou supercura e curvas de temperatura.">
+<meta name="claude:search" content="Ferramenta que lê um arquivo de registrador de temperatura (PAQ file Datapaq original ou exportado em CSV) e plota o ponto de cura no gráfico PMT Stoving Chart da Low Bake RDL Lining. Disponível em português, inglês e espanhol. Escolha entre os gráficos Standard RDL Lining e Low Bake RDL Lining e exporte os resultados em PDF. Traz aviso legal: a janela de cura é uma diretriz técnica, não garantia do desempenho do revestimento. Lista a máxima de cada termopar, usa a menor menos 5 °C no eixo X e o tempo acima de mais 10 °C abaixo no eixo Y, com diagnóstico de subcura, cura ideal ou supercura e curvas de temperatura.">
 <style>
   :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--line:#e2e8f0;--muted:#64748b;--text:#0f172a;--green:#00b050;--red:#c00000;--blue:#2563eb}
   *{box-sizing:border-box}
@@ -74,6 +74,8 @@
   .btn.primary:hover{background:#334155}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .pdfmsg{font-size:12px;color:var(--muted);margin-top:6px;min-height:16px}
+  .disc{margin-top:14px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #64748b;font-size:12px;line-height:1.55;color:#475569}
+  .disc strong{color:#1e293b}
   @media print{.lang,.lining,#pdfBtn,.pdfmsg,.drop,.row,.msg{display:none!important}body{background:#fff}.card{box-shadow:none}}
 </style>
 </head>
@@ -192,6 +194,7 @@
           <span><span class="sw" style="background:#00b050;border-radius:50%"></span><strong>Optimum Stoving:</strong> <span data-i18n="legOpt">entre as duas linhas pretas</span></span>
           <span><span class="sw" style="background:#c00000;border-radius:50%"></span><strong>Under/Overstoving:</strong> <span data-i18n="legOut">fora dos limites</span></span>
         </div>
+        <p class="disc" role="note"><strong data-i18n="discTitle">Aviso legal</strong> — <span data-i18n="disc">A janela de cura recomendada neste gráfico é uma diretriz técnica e não constitui garantia do desempenho final do revestimento. Operar dentro da área verde (Optimum Stoving) indica que se pode esperar uma cura satisfatória, mas a qualidade final do revestimento deve ser validada por meio de testes apropriados.</span></p>
       </div>
 
       <!-- Perfil de temperatura -->
@@ -213,7 +216,7 @@
 
 /* ================== IDIOMAS ================== */
 const I18N={
-pt:{lining:'Tipo de revestimento',pdf:'Exportar resultados em PDF',pdfWorking:'Gerando PDF…',pdfSaved:'PDF salvo.',pdfDeclined:'Download cancelado.',pdfErr:'Não foi possível gerar o PDF. Verifique a conexão com a internet ou use Ctrl+P → Salvar como PDF.',pdfTitle:'Relatório de cura PMT',pdfFile:'Arquivo',pdfLining:'Revestimento',pdfGen:'Gerado em',pdfData:'Leituras',pdfDataV:'{n} termopares, {r} leituras, {d} min de registro',pdfX:'Eixo X (temperatura considerada)',pdfRef:'Temperatura de referência',pdfY:'Eixo Y (tempo acima da referência)',pdfRange:'Faixa ideal nessa temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado no cálculo',yes:'Sim',no:'Não',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regra aplicada: menor temperatura máxima − 5 °C = eixo X; tempo do termopar mais frio acima de (eixo X − 10 °C) = eixo Y.',pill:'Controle de Processo Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Cura a partir do PAQ File — {c}',
+pt:{discTitle:'Aviso legal',disc:'A janela de cura recomendada neste gráfico é uma diretriz técnica e não constitui garantia do desempenho final do revestimento. Operar dentro da área verde (Optimum Stoving) indica que se pode esperar uma cura satisfatória, mas a qualidade final do revestimento deve ser validada por meio de testes apropriados.',lining:'Tipo de revestimento',pdf:'Exportar resultados em PDF',pdfWorking:'Gerando PDF…',pdfSaved:'PDF salvo.',pdfDeclined:'Download cancelado.',pdfErr:'Não foi possível gerar o PDF. Verifique a conexão com a internet ou use Ctrl+P → Salvar como PDF.',pdfTitle:'Relatório de cura PMT',pdfFile:'Arquivo',pdfLining:'Revestimento',pdfGen:'Gerado em',pdfData:'Leituras',pdfDataV:'{n} termopares, {r} leituras, {d} min de registro',pdfX:'Eixo X (temperatura considerada)',pdfRef:'Temperatura de referência',pdfY:'Eixo Y (tempo acima da referência)',pdfRange:'Faixa ideal nessa temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado no cálculo',yes:'Sim',no:'Não',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regra aplicada: menor temperatura máxima − 5 °C = eixo X; tempo do termopar mais frio acima de (eixo X − 10 °C) = eixo Y.',pill:'Controle de Processo Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Cura a partir do PAQ File — {c}',
 sub:'Carregue o arquivo do registrador. A página lista a máxima de cada termopar, pega a menor, subtrai 5 °C (eixo X) e mede o tempo acima de (X − 10 °C) (eixo Y).',
 inputFile:'Arquivo de entrada',dropMain:'Clique ou arraste o PAQ file aqui',dropSub:'.paq original do Datapaq, ou exportado em .csv / .txt',
 tempUnit:'Unidade de temperatura',timeCol:'Coluna de tempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) se não houver coluna de tempo',
@@ -238,7 +241,7 @@ e_few:'O arquivo tem poucas linhas para ser um perfil de temperatura.',e_sep:'N�
 e_nodata:'Não encontrei um bloco de dados numéricos no arquivo.',e_nocol:'Nenhuma coluna de termopar encontrada.',
 e_noresults:'O PAQ file não tem resultados de termopares (ProbeResults).',e_novalid:'Nenhum termopar com leituras válidas no PAQ file.',
 e_binary:'Formato binário não reconhecido. Carregue o .paq original do Datapaq ou um arquivo exportado em texto/CSV.',e_read:'Não foi possível ler o arquivo.'},
-en:{lining:'Lining type',pdf:'Export results to PDF',pdfWorking:'Generating PDF…',pdfSaved:'PDF saved.',pdfDeclined:'Download cancelled.',pdfErr:'The PDF could not be generated. Check the internet connection or use Ctrl+P → Save as PDF.',pdfTitle:'PMT cure report',pdfFile:'File',pdfLining:'Lining',pdfGen:'Generated on',pdfData:'Readings',pdfDataV:'{n} thermocouples, {r} readings, {d} min logged',pdfX:'X axis (considered temperature)',pdfRef:'Reference temperature',pdfY:'Y axis (time above reference)',pdfRange:'Optimum range at this temperature',pdfProbes:'Peak temperature per thermocouple',pdfIncl:'Used in calculation',yes:'Yes',no:'No',pdfChart:'PMT chart',pdfPage:'Page {p} of {n}',pdfNote:'Rule applied: lowest peak temperature − 5 °C = X axis; time the coldest thermocouple stays above (X axis − 10 °C) = Y axis.',pill:'Thermal Process Control (PMT)',langLabel:'Language',title:'Stoving Chart from PAQ File — {c}',
+en:{discTitle:'Disclaimer',disc:'The recommended cure window in this chart is a technical guideline and does not guarantee the final performance of the lining. Operating within the green area (Optimum Stoving) indicates that a satisfactory cure can be expected, but the final quality of the lining must still be validated through appropriate testing.',lining:'Lining type',pdf:'Export results to PDF',pdfWorking:'Generating PDF…',pdfSaved:'PDF saved.',pdfDeclined:'Download cancelled.',pdfErr:'The PDF could not be generated. Check the internet connection or use Ctrl+P → Save as PDF.',pdfTitle:'PMT cure report',pdfFile:'File',pdfLining:'Lining',pdfGen:'Generated on',pdfData:'Readings',pdfDataV:'{n} thermocouples, {r} readings, {d} min logged',pdfX:'X axis (considered temperature)',pdfRef:'Reference temperature',pdfY:'Y axis (time above reference)',pdfRange:'Optimum range at this temperature',pdfProbes:'Peak temperature per thermocouple',pdfIncl:'Used in calculation',yes:'Yes',no:'No',pdfChart:'PMT chart',pdfPage:'Page {p} of {n}',pdfNote:'Rule applied: lowest peak temperature − 5 °C = X axis; time the coldest thermocouple stays above (X axis − 10 °C) = Y axis.',pill:'Thermal Process Control (PMT)',langLabel:'Language',title:'Stoving Chart from PAQ File — {c}',
 sub:'Load the logger file. The page lists the peak of each thermocouple, takes the lowest, subtracts 5 °C (X axis) and measures the time above (X − 10 °C) (Y axis).',
 inputFile:'Input file',dropMain:'Click or drag the PAQ file here',dropSub:'Original Datapaq .paq, or exported as .csv / .txt',
 tempUnit:'Temperature unit',timeCol:'Time column',auto:'Automatic',sec:'Seconds',min:'Minutes',interval:'Interval (s) if there is no time column',
@@ -263,7 +266,7 @@ e_few:'The file has too few lines to be a temperature profile.',e_sep:'Could not
 e_nodata:'No block of numeric data was found in the file.',e_nocol:'No thermocouple column found.',
 e_noresults:'The PAQ file has no thermocouple results (ProbeResults).',e_novalid:'No thermocouple with valid readings in the PAQ file.',
 e_binary:'Unrecognized binary format. Load the original Datapaq .paq or a file exported as text/CSV.',e_read:'The file could not be read.'},
-es:{lining:'Tipo de revestimiento',pdf:'Exportar resultados en PDF',pdfWorking:'Generando PDF…',pdfSaved:'PDF guardado.',pdfDeclined:'Descarga cancelada.',pdfErr:'No se pudo generar el PDF. Verifique la conexión a internet o use Ctrl+P → Guardar como PDF.',pdfTitle:'Informe de curado PMT',pdfFile:'Archivo',pdfLining:'Revestimiento',pdfGen:'Generado el',pdfData:'Lecturas',pdfDataV:'{n} termopares, {r} lecturas, {d} min de registro',pdfX:'Eje X (temperatura considerada)',pdfRef:'Temperatura de referencia',pdfY:'Eje Y (tiempo por encima de la referencia)',pdfRange:'Rango ideal a esta temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado en el cálculo',yes:'Sí',no:'No',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regla aplicada: menor temperatura máxima − 5 °C = eje X; tiempo del termopar más frío por encima de (eje X − 10 °C) = eje Y.',pill:'Control de Proceso Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Curado a partir del PAQ File — {c}',
+es:{discTitle:'Aviso legal',disc:'La ventana de curado recomendada en este gráfico es una directriz técnica y no constituye una garantía del desempeño final del revestimiento. Operar dentro del área verde (Optimum Stoving) indica que se puede esperar un curado satisfactorio, pero la calidad final del revestimiento debe validarse mediante pruebas apropiadas.',lining:'Tipo de revestimiento',pdf:'Exportar resultados en PDF',pdfWorking:'Generando PDF…',pdfSaved:'PDF guardado.',pdfDeclined:'Descarga cancelada.',pdfErr:'No se pudo generar el PDF. Verifique la conexión a internet o use Ctrl+P → Guardar como PDF.',pdfTitle:'Informe de curado PMT',pdfFile:'Archivo',pdfLining:'Revestimiento',pdfGen:'Generado el',pdfData:'Lecturas',pdfDataV:'{n} termopares, {r} lecturas, {d} min de registro',pdfX:'Eje X (temperatura considerada)',pdfRef:'Temperatura de referencia',pdfY:'Eje Y (tiempo por encima de la referencia)',pdfRange:'Rango ideal a esta temperatura',pdfProbes:'Temperatura máxima por termopar',pdfIncl:'Usado en el cálculo',yes:'Sí',no:'No',pdfChart:'Gráfico PMT',pdfPage:'Página {p} de {n}',pdfNote:'Regla aplicada: menor temperatura máxima − 5 °C = eje X; tiempo del termopar más frío por encima de (eje X − 10 °C) = eje Y.',pill:'Control de Proceso Térmico (PMT)',langLabel:'Idioma',title:'Gráfico de Curado a partir del PAQ File — {c}',
 sub:'Cargue el archivo del registrador. La página lista la máxima de cada termopar, toma la menor, resta 5 °C (eje X) y mide el tiempo por encima de (X − 10 °C) (eje Y).',
 inputFile:'Archivo de entrada',dropMain:'Haga clic o arrastre el PAQ file aquí',dropSub:'.paq original de Datapaq, o exportado en .csv / .txt',
 tempUnit:'Unidad de temperatura',timeCol:'Columna de tiempo',auto:'Automático',sec:'Segundos',min:'Minutos',interval:'Intervalo (s) si no hay columna de tiempo',
@@ -825,7 +828,15 @@ async function buildPdf(){
   // gráfico PMT
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(15,23,42);txt(t('pdfChart'),M,y);y+=3;
   const imgP=await svgToPng($('pmt'),2),hP=CW*540/850;doc.addImage(imgP,'PNG',M,y,CW,hP);y+=hP+5;
-  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(100,116,139);doc.text(doc.splitTextToSize(pdfS(t('pdfNote')),CW),M,y);
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(100,116,139);
+  const noteL=doc.splitTextToSize(pdfS(t('pdfNote')),CW);doc.text(noteL,M,y);y+=4*noteL.length+3;
+  // aviso legal
+  doc.setFontSize(8.5);const discL=doc.splitTextToSize(pdfS(t('disc')),CW-10),dh=9+3.8*discL.length;
+  if(y+dh>284){doc.addPage();y=20;}
+  doc.setFillColor(248,250,252);doc.setDrawColor(226,232,240);doc.roundedRect(M,y,CW,dh,1.5,1.5,'FD');
+  doc.setFillColor(100,116,139);doc.rect(M,y,1.2,dh,'F');
+  doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);txt(t('discTitle'),M+5,y+5.5);
+  doc.setFont('helvetica','normal');doc.setTextColor(71,85,105);doc.text(discL,M+5,y+10);
   // página 2
   doc.addPage();y=20;doc.setTextColor(15,23,42);doc.setFont('helvetica','bold');doc.setFontSize(12);txt(t('steps'),M,y);y+=7;
   [[1,t('st1'),null],[2,t('st2'),L.s2],[3,t('st3'),L.s3],[4,t('st4'),L.s4]].forEach(([n,k,v])=>{
